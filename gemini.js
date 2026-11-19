@@ -35,6 +35,39 @@ async function generate(g, req, onStage = () => {}) {
   throw Object.assign(new Error('Gemini is busy right now: every model was overloaded or too slow, even after retrying. Wait a few minutes and try again.'), { busy: true });
 }
 
+// The person picked the models, best first. Try them in that order, and when one fails ask them before moving on.
+// ask(question, {choice: label}) resolves to the chosen key.
+async function generateAsking(g, req, models, ask, onStage) {
+  for (let i = 0; ;) {
+    const model = models[i];
+    onStage(`Writing the procedure with ${model}`);
+    try {
+      const res = await g.models.generateContent({ ...req, model, config: { ...req.config, httpOptions: { timeout: 90000, apiVersion: 'v1beta' } } });
+      return { res, model };
+    } catch (e) {
+      if (![404, 429, 503, 504].includes(e.status)) throw clean(e);
+      console.warn(`${model} unavailable (${e.status}); asking which model to use next`);
+      const why = e.status === 404 ? 'is not available to your project' : e.status === 504 ? 'took too long to answer' : 'is busy right now';
+      const next = models[i + 1];
+      const choice = await ask(next ? `${model} ${why}. Switch to ${next}?` : `${model} ${why}, and it was the last model you picked.`, {
+        ...(next ? { next: `Switch to ${next}` } : models.length > 1 ? { restart: `Start again from ${models[0]}` } : {}),
+        retry: `Try ${model} again`, stop: 'Stop',
+      });
+      if (choice === 'stop') throw new Error('Stopped before a procedure was written. Nothing was saved.');
+      i = choice === 'next' ? i + 1 : choice === 'restart' ? 0 : i;
+    }
+  }
+}
+
+// Orders procedure-writing models best first: newest version, then Pro > Flash > Flash-Lite. Other models are left out.
+const TIERS = { pro: 3, flash: 2, 'flash-lite': 1 };
+export function rankModels(names) {
+  return names.map(name => {
+    const m = /^gemini-(\d+(?:\.\d+)?)-(pro|flash-lite|flash)(?:-latest|-preview)?$/.exec(name);
+    return m && { name, tier: m[2], v: +m[1], t: TIERS[m[2]] };
+  }).filter(Boolean).sort((a, b) => b.v - a.v || b.t - a.t).map(({ name, tier }) => ({ name, tier }));
+}
+
 let modelCache;
 export async function listModels() {
   if (modelCache) return modelCache;
@@ -78,8 +111,9 @@ export function youtubeId(link) {
 }
 
 // source is { path, mimeType } for an uploaded file, or { youtube: videoId } for a public YouTube video,
-// which Gemini watches straight from YouTube with no download.
-export async function buildProcedure(source, onStage) {
+// which Gemini watches straight from YouTube with no download. With models + ask, the person's chosen models are tried
+// in order and they are asked before each switch; without them, the default model and backups are tried automatically.
+export async function buildProcedure(source, onStage, { models, ask } = {}) {
   const g = ai();
   let f, video;
   if (source.youtube) video = { fileData: { fileUri: `https://www.youtube.com/watch?v=${source.youtube}` } };
@@ -96,22 +130,24 @@ export async function buildProcedure(source, onStage) {
   }
   onStage(source.youtube ? 'Gemini is watching the YouTube video' : 'Writing the procedure');
   try {
-    const res = await generate(g, {
-      model: sopModel(),
+    const req = {
       contents: createUserContent([video,
         'You are a manufacturing training engineer. This video shows an experienced worker doing a shop-floor task while explaining it, ' +
         'possibly in Hindi, Tamil, Marathi or another Indian language. Write the standard work procedure in plain English. ' +
         'List every step in order, one physical action per step, in words a first-time factory worker understands. ' +
         'Include tools, the quality check, any safety warning the expert gives or that the task plainly needs, and the safety gear required.']),
       config: { responseMimeType: 'application/json', responseSchema: procedureSchema },
-    }, onStage);
+    };
+    const { res, model } = models?.length && ask ? await generateAsking(g, req, models, ask, onStage)
+      : { res: await generate(g, { ...req, model: sopModel() }, onStage), model: '' };
     const p = JSON.parse(res.text);
     if (!p.steps?.length) throw new Error('Gemini found no steps in this video.');
     if (source.youtube) p.source = `https://www.youtube.com/watch?v=${source.youtube}`;
+    if (model) p.model = model;
     return p;
   } catch (e) {
     // A private, age-restricted or removed video fails inside Gemini with a vague message, so add the likely cause.
-    if (source.youtube && !e.busy && !/no steps/.test(e.message)) e.message += ' (The YouTube video must be public and not age-restricted.)';
+    if (source.youtube && !e.busy && !/no steps|^Stopped/.test(e.message)) e.message += ' (The YouTube video must be public and not age-restricted.)';
     throw e;
   } finally {
     if (f) g.files.delete({ name: f.name }).catch(() => {});

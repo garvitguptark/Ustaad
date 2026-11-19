@@ -25,10 +25,48 @@ const T = {
   bn: { lang: 'ভাষা', task: 'কাজ', name: 'আপনার নাম', start: 'প্রশিক্ষণ শুরু করুন', step: 'ধাপ', gear: 'সুরক্ষা সরঞ্জাম', preparing: 'প্রস্তুত হচ্ছে…', connecting: 'সংযোগ হচ্ছে…', listening: 'শুনছি', done: 'সাবাশ!', doneMsg: 'সব ধাপ শেষ। সুপারভাইজার অনুমোদন করবেন।', finish: 'শেষ', stopped: 'প্রশিক্ষণ থেমেছে' },
 };
 
+// Search box words, per language: [placeholder, nothing found]
+const TS = {
+  en: ['Search tasks by name, tool or step', 'No task matches that search.'],
+  hi: ['काम, औज़ार या चरण से खोजें', 'इस खोज से कोई काम नहीं मिला।'],
+  ta: ['வேலை, கருவி அல்லது படியால் தேடுங்கள்', 'இந்தத் தேடலுக்கு வேலை எதுவும் இல்லை.'],
+  mr: ['काम, साधन किंवा पायरीने शोधा', 'या शोधाशी जुळणारे काम नाही.'],
+  te: ['పని, పరికరం లేదా దశతో వెతకండి', 'ఈ శోధనకు సరిపోయే పని లేదు.'],
+  bn: ['কাজ, যন্ত্র বা ধাপ দিয়ে খুঁজুন', 'এই খোঁজে কোনো কাজ মেলেনি।'],
+};
+for (const [l, [search, none]] of Object.entries(TS)) Object.assign(T[l], { search, none });
+
 const shell = (title, body, wide = false) => `<div class="stripe"></div><div class="page ${wide ? 'wide' : ''}">
   <div class="top"><a class="back" href="#/" aria-label="Back to home">←</a><h1>${esc(title)}</h1></div><div class="stack">${body}</div></div>`;
-const statusChip = p => p.status === 'ready' ? '<span class="chip good">Ready</span>' : p.status === 'failed' ? '<span class="chip bad">Failed</span>' : '<span class="chip wait">Processing</span>';
+const statusChip = p => p.status === 'ready' ? '<span class="chip good">Ready</span>' : p.status === 'failed' ? '<span class="chip bad">Failed</span>'
+  : p.status === 'waiting' ? '<span class="chip wait">Needs your answer</span>' : '<span class="chip wait">Processing</span>';
 const keyNotice = () => S.hasKey ? '' : `<div class="notice">The server has no Gemini API key yet, so filming and coaching will not work. Add <b>GEMINI_API_KEY</b> to the <b>.env</b> file and restart the server.</div>`;
+
+// ---------- task search ----------
+const debounce = (fn, ms = 200) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+// Wires a search box to the server's task search; render(results, query) draws them. A slow, older answer never
+// overwrites a newer one. Runs once straight away with whatever is in the box.
+function wireSearch(input, lang, render) {
+  let n = 0;
+  const run = async () => {
+    const my = ++n, q = input.value.trim();
+    try { const { results } = await api(`search?q=${encodeURIComponent(q)}&lang=${lang()}`); if (my === n) render(results, q); } catch {}
+  };
+  input.addEventListener('input', debounce(run));
+  run();
+}
+const resultRow = r => `<div class="row"><a class="grow" href="#/p/${r.id}"><strong>${esc(r.title)}</strong>
+  <span class="muted small">${r.local && r.local !== r.title ? esc(r.local) + ' · ' : ''}${esc(r.snippet || `${r.steps} steps`)}</span></a>
+  <a class="btn sm" href="#/train/${r.id}">Coach</a></div>`;
+
+// Shows a question from the server ("switch model?") as buttons in box; resolves to the chosen option's key.
+const askUser = (box, q) => new Promise(resolve => {
+  box.innerHTML = `<p class="ask-q">${esc(q.text)}</p><div class="ask-btns">${Object.entries(q.options).map(([k, label], i) =>
+    `<button type="button" class="btn sm ${i === 0 ? 'primary' : k === 'stop' ? 'danger' : ''}" data-k="${esc(k)}">${esc(label)}</button>`).join('')}</div>`;
+  box.hidden = false;
+  box.querySelector('button').focus();
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { box.hidden = true; resolve(b.dataset.k); });
+});
 
 // ---------- router ----------
 async function route() {
@@ -61,11 +99,16 @@ function home() {
   app.innerHTML = `<div class="stripe"></div><div class="page">
     <div class="hero"><h1>Ustaad<span>उस्ताद</span></h1><p>Your best worker, coaching every new hire. Live, in their own language.</p></div>
     <div class="stack">${keyNotice()}
+    ${ready ? `<div class="card stack" role="search"><label for="hq">Find a task</label>
+      <input type="search" id="hq" placeholder="Search by task, tool or step, in any language" autocomplete="off"><div id="hres"></div></div>` : ''}
     <nav class="roles">
       <a class="role" href="#/capture"><span class="num">01</span><div><h2>Film a task</h2><p>Senior operator: show it once, explain it aloud.</p></div><span class="go">→</span></a>
       <a class="role main" href="#/train"><span class="num">02</span><div><h2>Get coached</h2><p>Trainee: be talked through it, step by step. ${ready ? `${ready} task${ready > 1 ? 's' : ''} ready.` : ''}</p></div><span class="go">→</span></a>
       <a class="role" href="#/supervisor"><span class="num">03</span><div><h2>Supervisor</h2><p>See who is certified, sign off, export records.</p></div><span class="go">→</span></a>
     </nav></div></div>`;
+  if ($('#hq')) wireSearch($('#hq'), () => store.get('lang'), (r, q) => {
+    $('#hres').innerHTML = !q ? '' : r.length ? r.slice(0, 8).map(resultRow).join('') : '<p class="muted">No task matches that search.</p>';
+  });
 }
 
 // ---------- 1. capture ----------
@@ -78,30 +121,79 @@ function capture() {
         <strong id="picked">Record or choose a video</strong><span class="muted small">Do the task at normal speed and say what you are doing, in any language. Keep it under 5 minutes.</span></label>
       <div><label for="yt">Or paste a YouTube link</label><input type="text" id="yt" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
         <p class="muted small" style="margin-top:6px">The video must be public. Gemini watches it on YouTube, so step pictures are not added.</p></div>
+      <fieldset class="models" id="models"><legend>Gemini models to try</legend><p class="muted small">Loading models…</p></fieldset>
       <button class="btn primary block">Build the procedure</button>
     </form>
-    <div class="card stack" id="work" hidden><h2 id="stage">Uploading</h2><div class="bar"><i></i></div><p class="muted small">Keep this screen open. This usually takes a minute or two.</p></div>
+    <div class="card stack" id="confirm" hidden></div>
+    <div class="card stack" id="work" hidden><h2 id="stage">Uploading</h2><div class="bar"><i></i></div>
+      <div class="ask" id="ask" hidden></div><p class="muted small">Keep this screen open. This usually takes a minute or two.</p></div>
     <p class="notice bad" id="err" hidden></p>
-    <div class="card"><h2>Procedures</h2>${S.procedures.length ? S.procedures.map(p => `
-      <a class="row" href="#/p/${p.id}"><div class="grow"><strong>${esc(p.title)}</strong><span class="muted small">${esc(p.status === 'ready' ? new Date(p.created).toLocaleDateString() : p.stage)}</span></div>${statusChip(p)}</a>`).join('')
-      : '<p class="muted">None yet. Film the first one above.</p>'}</div>`);
+    <div class="card stack"><h2>Procedures</h2>
+      ${S.procedures.length ? '<input type="search" id="cq" placeholder="Search procedures" aria-label="Search procedures" autocomplete="off">' : ''}
+      <div id="plist"></div></div>`);
+
+  const allRows = () => S.procedures.length ? S.procedures.map(p => `
+    <a class="row" href="#/p/${p.id}"><div class="grow"><strong>${esc(p.title)}</strong><span class="muted small">${esc(p.status === 'ready' ? new Date(p.created).toLocaleDateString() : p.stage)}</span></div>${statusChip(p)}</a>`).join('')
+    : '<p class="muted">None yet. Film the first one above.</p>';
+  $('#plist').innerHTML = allRows();
+  if ($('#cq')) wireSearch($('#cq'), () => '', (r, q) => {
+    $('#plist').innerHTML = !q ? allRows() : r.length ? r.map(x => `<a class="row" href="#/p/${x.id}"><div class="grow"><strong>${esc(x.title)}</strong>
+      <span class="muted small">${esc(x.snippet || `${x.steps} steps`)}</span></div><span class="chip good">Ready</span></a>`).join('') : '<p class="muted">No procedure matches that search.</p>';
+  });
+
+  // The models this key can use, best first. The person ticks one or more; the last choice is remembered on this device.
+  const TIER_NOTE = { pro: 'Pro: most thorough, slowest', flash: 'Flash: balanced', 'flash-lite': 'Flash-Lite: fastest, usually least busy' };
+  api('models').then(({ models, preferred, error }) => {
+    const box = $('#models');
+    if (!alive || !box) return;
+    if (!models.length) { box.innerHTML = `<legend>Gemini models</legend><p class="muted small">${esc(error || 'No models listed.')} The default model and its backups will be used.</p>`; return; }
+    const saved = store.get('models').split(',').filter(n => models.some(m => m.name === n));
+    const start = Math.max(0, models.findIndex(m => m.name === preferred));
+    const on = new Set(saved.length ? saved : models.slice(start, start + 3).map(m => m.name));
+    box.innerHTML = `<legend>Gemini models to try, best first</legend>
+      <p class="muted small">Tick one or more. Ustaad starts with the best one you tick, and asks you before switching if it's busy.</p>
+      ${models.map((m, i) => `<label class="model"><input type="checkbox" value="${esc(m.name)}" ${on.has(m.name) ? 'checked' : ''}>
+        <span class="grow"><strong>${esc(m.name)}</strong><span class="muted small">${esc(TIER_NOTE[m.tier] || m.tier)}</span></span>
+        ${i === 0 ? '<span class="chip info">Best</span>' : ''}</label>`).join('')}`;
+  }).catch(() => {});
+  const chosen = () => [...app.querySelectorAll('#models input:checked')].map(i => i.value);
+  const confirmModels = models => new Promise(resolve => {
+    const c = $('#confirm');
+    c.innerHTML = `<h2>Use these models?</h2><p>Ustaad will write the procedure with <b>${esc(models[0])}</b>.
+      ${models.length > 1 ? `If it's busy, it will ask you before switching to ${models.slice(1).map(m => `<b>${esc(m)}</b>`).join(', then ')}.` : 'If it is busy, it will ask you what to do.'}</p>
+      <div class="ask-btns"><button type="button" class="btn primary" data-a="1">Continue</button><button type="button" class="btn" data-a="">Change models</button></div>`;
+    $('#f').hidden = true; c.hidden = false;
+    c.querySelector('button').focus();
+    c.querySelectorAll('button').forEach(b => b.onclick = () => { c.hidden = true; if (!b.dataset.a) $('#f').hidden = false; resolve(!!b.dataset.a); });
+  });
 
   $('#video').onchange = e => { const f = e.target.files[0]; if (f) { $('#picked').textContent = `${f.name} (${(f.size / 1e6).toFixed(0)} MB)`; $('#yt').value = ''; } };
   $('#yt').oninput = () => { if ($('#yt').value.trim() && $('#video').files[0]) { $('#video').value = ''; $('#picked').textContent = 'Record or choose a video'; } };
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const file = $('#video').files[0], link = $('#yt').value.trim(), stage = t => { $('#stage').textContent = t; }, bar = f => { $('#work .bar i').style.width = `${Math.round(f * 100)}%`; };
-    if (!file && !link) { $('#err').hidden = false; $('#err').textContent = 'Choose a video or paste a YouTube link.'; return; }
-    $('#f').hidden = true; $('#work').hidden = false; $('#err').hidden = true;
+    const models = chosen(), fail = t => { $('#err').hidden = false; $('#err').textContent = t; };
+    if (!file && !link) return fail('Choose a video or paste a YouTube link.');
+    if ($('#models input') && !models.length) return fail('Tick at least one Gemini model.');
+    $('#err').hidden = true;
+    if (models.length) { store.set('models', models.join(',')); if (!await confirmModels(models)) return; }
+    $('#f').hidden = true; $('#work').hidden = false;
     try {
-      const path = `procedures?title=${encodeURIComponent($('#title').value)}`;
+      const path = `procedures?title=${encodeURIComponent($('#title').value)}&models=${encodeURIComponent(models.join(','))}`;
       const { id } = link ? (stage('Sending the link to Gemini'), await api(path, { json: { youtube: link } }))
         : await upload(path, file, f => { bar(f * 0.5); stage(`Uploading ${Math.round(f * 100)}%`); });
       bar(0.55);
       let p;
       while (alive) {
         p = await api(`procedures/${id}`);
-        if (p.status !== 'processing') break;
+        if (p.status === 'waiting' && p.question) { // a model was busy: the person decides what happens next
+          stage('Your choice is needed');
+          const choice = await askUser($('#ask'), p.question);
+          if (!alive) return;
+          await api(`procedures/${id}/answer`, { json: { choice } }).catch(() => {});
+          continue;
+        }
+        if (p.status !== 'processing' && p.status !== 'waiting') break;
         stage(p.stage || 'Working'); await sleep(2500);
       }
       if (!alive) return;
@@ -153,12 +245,14 @@ async function procedure(id) {
   let p;
   try { p = await api(`procedures/${id}`); } catch (e) { app.innerHTML = shell('Procedure', `<p class="notice bad">${esc(e.message)}</p>`); return; }
   if (p.status !== 'ready') {
-    app.innerHTML = shell(p.title, `<div class="card stack">${statusChip(p)}<p>${esc(p.stage)}</p></div>
+    app.innerHTML = shell(p.title, `<div class="card stack">${statusChip(p)}${p.question ? '' : `<p>${esc(p.stage)}</p>`}<div class="ask" id="ask" hidden></div></div>
       ${S.level >= 2 ? '<button class="btn danger" id="del">Delete</button>' : ''}`);
-    if (p.status === 'processing') { const t = setTimeout(route, 3000); cleanup = () => clearTimeout(t); }
+    if (p.question) askUser($('#ask'), p.question).then(async choice => { await api(`procedures/${id}/answer`, { json: { choice } }).catch(() => {}); route(); });
+    else if (p.status === 'processing' || p.status === 'waiting') { const t = setTimeout(route, 3000); cleanup = () => clearTimeout(t); }
   } else {
     app.innerHTML = shell(p.title, `
       <div class="card stack"><div><label>Safety gear</label><div class="chips">${p.safety_gear.length ? p.safety_gear.map(g => `<span class="chip info">${esc(g)}</span>`).join('') : '<span class="muted">None listed</span>'}</div></div>
+        ${p.model ? `<p class="small muted">Written by ${esc(p.model)}</p>` : ''}
         ${p.source ? `<p class="small muted">Written from <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">this YouTube video ↗</a></p>` : ''}
         <a class="btn primary block" href="#/train/${p.id}">Coach someone on this</a></div>
       <div class="card"><h2>${p.steps.length} steps</h2><ol class="steps">${p.steps.map((s, i) => `<li>
@@ -176,22 +270,37 @@ async function procedure(id) {
 // ---------- 2. train ----------
 function train(preselect) {
   const ready = S.procedures.filter(p => p.status === 'ready');
-  let lang = store.get('lang') || 'hi';
+  let lang = store.get('lang') || 'hi', sel = ready.some(p => p.id === preselect) ? preselect : '', query = '', userPicked = !!sel;
   const draw = () => {
-    const t = T[lang], name = $('#name')?.value ?? store.get('worker'), sel = $('#proc')?.value ?? preselect;
+    const t = T[lang], name = $('#name')?.value ?? store.get('worker');
     app.innerHTML = shell(t.start, `${keyNotice()}${ready.length ? `
       <form class="card stack" id="f">
         <div><label>${t.lang}</label><div class="langs">${Object.keys(NATIVE).map(l => `<button type="button" data-l="${l}" aria-pressed="${l === lang}">${NATIVE[l]}</button>`).join('')}</div></div>
-        <div><label for="proc">${t.task}</label><select id="proc">${ready.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select></div>
+        <div><label for="tq">${t.task}</label><input type="search" id="tq" placeholder="${esc(t.search)}" autocomplete="off" value="${esc(query)}">
+          <div class="pick" id="tres" role="listbox" aria-label="${esc(t.task)}"></div></div>
         <div><label for="name">${t.name}</label><input type="text" id="name" list="workers" maxlength="80" required autocomplete="off" value="${esc(name)}">
           <datalist id="workers">${S.workers.map(w => `<option value="${esc(w)}">`).join('')}</datalist></div>
         <p class="notice bad" id="err" hidden></p>
         <button class="btn primary block" id="go">${t.start}</button>
       </form>` : `<div class="card stack"><p>No task has been filmed yet.</p><a class="btn primary block" href="#/capture">Film a task</a></div>`}`);
     app.querySelectorAll('.langs button').forEach(b => b.onclick = () => { lang = b.dataset.l; store.set('lang', lang); draw(); });
+    // Up to 8 matching tasks as choices. While searching, the best match is picked unless the person picks another.
+    if ($('#tq')) wireSearch($('#tq'), () => lang, (r, q) => {
+      query = q;
+      if (!sel || !userPicked || (q && !r.some(x => x.id === sel))) sel = r[0]?.id || sel;
+      const list = r.slice(0, 8), picked = ready.find(p => p.id === sel);
+      $('#tres').innerHTML = (list.length ? list.map(x => `<button type="button" class="pick-item" role="option" aria-selected="${x.id === sel}" data-id="${x.id}">
+          <strong>${esc(x.local || x.title)}</strong><span class="muted small">${x.local && x.local !== x.title ? esc(x.title) + ' · ' : ''}${esc(x.snippet || `${x.steps} ${t.step}`)}</span></button>`).join('')
+        : `<p class="muted">${esc(t.none)}</p>`) + (picked && !list.some(x => x.id === sel) ? `<p class="small muted">✓ ${esc(picked.title)}</p>` : '');
+      app.querySelectorAll('.pick-item').forEach(b => b.onclick = () => {
+        sel = b.dataset.id; userPicked = true;
+        app.querySelectorAll('.pick-item').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      });
+    });
     if ($('#f')) $('#f').onsubmit = async e => {
       e.preventDefault();
-      const go = $('#go'), worker = $('#name').value.trim(), procId = $('#proc').value;
+      const go = $('#go'), worker = $('#name').value.trim(), procId = sel;
+      if (!procId) { $('#err').hidden = false; $('#err').textContent = t.none; return; }
       // Audio must be unlocked inside the tap, before any waiting.
       const ctx = new AudioContext();
       go.disabled = true; go.textContent = t.preparing; store.set('worker', worker);

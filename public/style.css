@@ -55,9 +55,9 @@ a { color: inherit; }
 .btn.sm { min-height: 40px; padding: 0 14px; font-size: 15px; border-radius: 10px; }
 .btn.danger { color: var(--bad); }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn:focus-visible, .back:focus-visible, .role:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn:focus-visible, .back:focus-visible, .role:focus-visible, .pick-item:focus-visible, .row a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 label { display: block; font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-input[type=text], input[type=password], select { width: 100%; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+input[type=text], input[type=password], input[type=search], select { width: 100%; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; background: var(--line); color: var(--ink); white-space: nowrap; }
 .chip.good { background: var(--good-soft); color: var(--good); }
@@ -147,3 +147,19 @@ td.name { font-weight: 600; white-space: nowrap; }
 .inline > div { flex: 1; min-width: 180px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* model picker, questions, task search */
+.models { border: 0; padding: 0; margin: 0; min-width: 0; }
+.models legend { padding: 0; font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+label.model { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 400; cursor: pointer; }
+label.model:has(input:checked) { border-color: var(--accent); }
+label.model input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+label.model .grow { flex: 1; min-width: 0; display: grid; }
+label.model strong { overflow-wrap: anywhere; }
+.ask { border-left: 4px solid var(--wait); padding: 4px 0 4px 12px; }
+.ask-q { font-weight: 600; margin-bottom: 10px; }
+.ask-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.row a.grow { text-decoration: none; color: inherit; min-width: 0; }
+.pick { display: grid; gap: 6px; margin-top: 8px; }
+.pick-item { display: grid; gap: 2px; width: 100%; min-height: 52px; padding: 10px 14px; text-align: left; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+.pick-item[aria-selected=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }

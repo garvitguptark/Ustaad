@@ -6,8 +6,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { db, FRAMES_DIR, SECRET, now, getProcedure, setSetting, dashboard, exportCsv } from './db.js';
-import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId } from './gemini.js';
+import { db, FRAMES_DIR, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, searchProcedures } from './db.js';
+import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId, rankModels } from './gemini.js';
 import { handleCoach } from './coach.js';
 
 const PORT = +process.env.PORT || 8000;
@@ -35,6 +35,7 @@ const need = (req, lvl) => { if (level(req) < lvl) throw new HttpError(lvl === 2
 const cookie = (req, value, age = 30 * 86400) =>
   `ustaad=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
 let badLogins = []; // ponytail: one global limiter, 10 wrong codes a minute. Per-device limits if plants share one server.
+const questions = new Map(); // procedure id -> { text, options, answer } while a build waits for "switch model?"
 let pilotPosts = []; // ponytail: one global limiter, 30 pilot requests an hour. Per-IP limits if the site gets real traffic.
 
 // ---------- helpers ----------
@@ -72,7 +73,7 @@ async function api(req, res, url) {
     return json(res, { ok: true }, 200, { 'set-cookie': keep ? cookie(req, sign('worker')) : cookie(req, '', 0) });
   }
 
-  if (route === 'POST procedures') {
+  if (route === 'POST procedures' && !seg[1]) {
     need(req, 1);
     if (!hasKey()) throw new HttpError(503, 'The server has no Gemini API key yet. Add GEMINI_API_KEY to .env and restart.');
     const mime = (req.headers['content-type'] || '').split(';')[0];
@@ -90,19 +91,52 @@ async function api(req, res, url) {
       } catch (e) { fs.rm(tmp, { force: true }, () => {}); throw e; }
       source = { path: tmp, mimeType: mime };
     }
+    // The models the person ticked, best first. Without any, the default model and its backups are tried automatically.
+    const models = [...new Set((url.searchParams.get('models') || '').split(',').map(s => s.trim()).filter(s => /^[\w.-]{1,100}$/.test(s)))].slice(0, 8);
     db.prepare(`INSERT INTO procedures (id, title, status, stage, created) VALUES (?, ?, 'processing', ?, ?)`).run(id, title || 'New procedure', source.youtube ? 'Link received' : 'Video received', now());
     const stage = db.prepare('UPDATE procedures SET stage = ? WHERE id = ?');
-    buildProcedure(source, s => stage.run(s, id))
+    // Pauses the build with a question the Film a task screen shows; the answer arrives at POST procedures/:id/answer.
+    // Nobody answering for 15 minutes counts as Stop, so an abandoned upload doesn't wait forever.
+    const ask = (text, options) => new Promise(resolve => {
+      const timer = setTimeout(() => answer('stop'), 15 * 60e3);
+      const answer = choice => { clearTimeout(timer); questions.delete(id); db.prepare(`UPDATE procedures SET status = 'processing' WHERE id = ?`).run(id); resolve(choice); };
+      questions.set(id, { text, options, answer });
+      db.prepare(`UPDATE procedures SET status = 'waiting', stage = ? WHERE id = ?`).run(text, id);
+    });
+    buildProcedure(source, s => stage.run(s, id), { models, ask })
       .then(p => db.prepare(`UPDATE procedures SET status = 'ready', stage = '', title = ?, data = ? WHERE id = ?`).run(title || p.title, JSON.stringify(p), id))
       .catch(e => { console.error('Procedure build failed:', e.message); db.prepare(`UPDATE procedures SET status = 'failed', stage = ? WHERE id = ?`).run(e.message.slice(0, 300), id); })
       .finally(() => fs.rm(tmp, { force: true }, () => {}));
     return json(res, { id }, 202);
   }
 
+  if (route === 'GET models') { // procedure-writing models this key can use, best first, for the Film a task picker
+    need(req, 1);
+    let ranked = [];
+    try { ranked = rankModels((await listModels()).sop); } catch (e) { return json(res, { models: [], preferred: sopModel(), error: e.message }); }
+    return json(res, { models: ranked, preferred: sopModel() });
+  }
+
+  if (route === 'GET search') {
+    need(req, 1);
+    const lang = url.searchParams.get('lang') || '';
+    return json(res, { results: searchProcedures((url.searchParams.get('q') || '').slice(0, 200), LANGS[lang] ? lang : '') });
+  }
+
   if (seg[0] === 'procedures' && seg[1]) {
     const p = readyProc(seg[1]);
+    if (m === 'POST' && seg[2] === 'answer') {
+      need(req, 1);
+      const q = questions.get(p.id), { choice } = await readJson(req);
+      if (!q) throw new HttpError(409, 'This procedure is not waiting for an answer any more.');
+      if (!Object.hasOwn(q.options, choice)) throw new HttpError(400, 'Pick one of the options');
+      q.answer(choice);
+      return json(res, { ok: true });
+    }
     if (m === 'GET' && !seg[2]) {
       need(req, 1);
+      const q = questions.get(p.id);
+      if (q) p.question = { text: q.text, options: q.options };
       p.frames = p.steps.map((_, i) => fs.existsSync(framePath(p.id, i + 1)));
       const lang = url.searchParams.get('lang');
       if (p.status === 'ready' && lang && lang !== 'en' && LANGS[lang]) {
@@ -125,6 +159,7 @@ async function api(req, res, url) {
     }
     if (m === 'DELETE' && !seg[2]) {
       need(req, 2);
+      questions.get(p.id)?.answer('stop'); // a build waiting on "switch model?" ends instead of waiting 15 minutes
       db.prepare('DELETE FROM procedures WHERE id = ?').run(p.id);
       db.prepare('DELETE FROM translations WHERE proc_id = ?').run(p.id);
       p.steps.forEach((_, i) => fs.rm(framePath(p.id, i + 1), { force: true }, () => {}));

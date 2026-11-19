@@ -21,7 +21,7 @@ db.exec(`
     role TEXT, city TEXT, workers TEXT, industry TEXT, message TEXT);
 `);
 // A restart kills any in-flight video processing, so don't leave those spinning forever.
-db.prepare(`UPDATE procedures SET status = 'failed', stage = 'Server restarted during processing. Upload the video again.' WHERE status = 'processing'`).run();
+db.prepare(`UPDATE procedures SET status = 'failed', stage = 'Server restarted during processing. Upload the video again.' WHERE status IN ('processing', 'waiting')`).run();
 
 export const now = () => new Date().toISOString();
 export const getSetting = k => db.prepare('SELECT v FROM settings WHERE k = ?').get(k)?.v;
@@ -35,6 +35,55 @@ export function getProcedure(id) {
   if (!r) return null;
   const data = r.data ? JSON.parse(r.data) : {};
   return { id: r.id, title: r.title, status: r.status, stage: r.stage, created: r.created, steps: [], safety_gear: [], ...data, title: r.title };
+}
+
+// ---------- task search ----------
+// Lowercase, unify look-alike characters, and keep letters (any script, with their vowel marks) and digits.
+const norm = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+const words = s => norm(s).split(' ').filter(Boolean);
+// True when a and b differ by at most one inserted, deleted or changed character (catches most typos).
+function oneEdit(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+// How well one search term matches a field's words: 1 for a word starting with it, 0.5 for a one-letter typo, else 0.
+const termHit = (term, ws) => ws.some(w => w.startsWith(term)) ? 1 : term.length >= 5 && ws.some(w => oneEdit(term, w.slice(0, term.length + 1)) || oneEdit(term, w)) ? 0.5 : 0;
+
+// Ranks ready procedures for a query across title, safety gear, tools and every step, in English and in any saved
+// translation, so a worker can search in Hindi or Tamil. Every term must match somewhere. Empty query = newest first.
+// ponytail: scans every procedure per search; fine for a plant's few hundred tasks, move to SQLite FTS5 past ~10,000.
+export function searchProcedures(q, lang = '', limit = 20) {
+  const terms = [...new Set(words(q))].slice(0, 8);
+  const trs = {};
+  for (const t of db.prepare('SELECT proc_id, lang, data FROM translations').all()) (trs[t.proc_id] ||= {})[t.lang] = JSON.parse(t.data);
+  const out = [];
+  for (const r of db.prepare(`SELECT id, title, data, created FROM procedures WHERE status = 'ready'`).all()) {
+    const p = JSON.parse(r.data), local = trs[r.id] || {};
+    const fields = [ // [weight, text, label for the snippet]
+      [5, r.title], ...Object.values(local).map(t => [4, t.title]),
+      [2, (p.safety_gear || []).join(' ')],
+      ...p.steps.flatMap((s, i) => [[2, (s.tools || []).join(' '), `Step ${i + 1}: ${s.instruction}`], [1, `${s.instruction} ${s.quality_check || ''} ${s.safety_warning || ''}`, `Step ${i + 1}: ${s.instruction}`]]),
+      ...Object.values(local).flatMap(t => (t.steps || []).map((s, i) => [1, `${s.instruction} ${s.quality_check || ''} ${s.safety_warning || ''}`, `Step ${i + 1}: ${s.instruction}`])),
+    ].map(([w, text, label]) => ({ w, ws: words(text), label }));
+    let score = 0, snippet = '';
+    const matchedAll = terms.every(term => {
+      let best = 0;
+      for (const f of fields) {
+        const h = termHit(term, f.ws) * f.w;
+        if (h) { score += h; if (h > best) best = h; if (!snippet && f.label) snippet = f.label; }
+      }
+      return best > 0;
+    });
+    if (!matchedAll) continue;
+    out.push({ id: r.id, title: r.title, local: local[lang]?.title || '', steps: p.steps.length, snippet, score, created: r.created });
+  }
+  return out.sort((a, b) => b.score - a.score || b.created.localeCompare(a.created)).slice(0, limit);
 }
 
 export const logEvent = (runId, kind, step, detail = '') =>
