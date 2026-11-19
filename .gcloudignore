@@ -1,0 +1,6 @@
+# Files Cloud Run never receives: secrets, local data, and things it rebuilds itself.
+.env
+data/
+node_modules/
+.git/
+.gitignore
