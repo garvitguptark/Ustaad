@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Request a pilot · Ustaad</title>
+<meta name="description" content="Request an Ustaad pilot: one line or your training room for about 30 days, and we help you capture your first procedures.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ustaad">
+<meta property="og:title" content="Request an Ustaad pilot">
+<meta property="og:description" content="Put a live AI coach on one line or your training room for about 30 days. We help you capture your first procedures.">
+<meta name="theme-color" content="#E4570B">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script src="/assets/site.js?v=1"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
+<link rel="stylesheet" href="/assets/site.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="stripe" aria-hidden="true"></div>
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico" aria-hidden="true"></span><span class="sr">Menu</span></button>
+    <nav id="site-nav" class="nav" aria-label="Main">
+      <a href="/how-it-works">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
+      <a class="btn primary" href="/pilot" aria-current="page">Request a pilot</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+<section class="page-head dark grid-bg pull-under" aria-labelledby="page-title">
+  <div class="wrap">
+    <p class="eyebrow rise">Request a pilot</p>
+    <h1 id="page-title" class="rise" style="--d:1">Put a coach on one of your lines.</h1>
+    <p class="lede rise" style="--d:2">Tell us about your plant. We’ll get in touch to plan a pilot on one line or your training room, for about 30 days, and help you capture your first procedures.</p>
+  </div>
+</section>
+
+<section class="sec paper pull" aria-label="Pilot request">
+  <div class="wrap pilot-grid">
+    <div class="form-card">
+      <form id="pilot-form" action="/api/pilot" method="post">
+        <p class="form-note">Fields marked <span aria-hidden="true">*</span><span class="sr">with an asterisk</span> are required.</p>
+        <div class="fields">
+          <div class="field">
+            <label for="f-name">Your name <span class="req" aria-hidden="true">*</span></label>
+            <input id="f-name" name="name" type="text" autocomplete="name" required maxlength="120">
+          </div>
+          <div class="field">
+            <label for="f-email">Work email <span class="req" aria-hidden="true">*</span></label>
+            <input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200">
+          </div>
+          <div class="field">
+            <label for="f-phone">Phone</label>
+            <input id="f-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+          </div>
+          <div class="field">
+            <label for="f-company">Company / plant name <span class="req" aria-hidden="true">*</span></label>
+            <input id="f-company" name="company" type="text" autocomplete="organization" required maxlength="200">
+          </div>
+          <div class="field">
+            <label for="f-role">Your role</label>
+            <select id="f-role" name="role">
+              <option value="">Choose…</option>
+              <option>Plant head</option>
+              <option>Quality head</option>
+              <option>HR / Training</option>
+              <option>Operations</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-city">City</label>
+            <input id="f-city" name="city" type="text" autocomplete="address-level2" maxlength="120">
+          </div>
+          <div class="field">
+            <label for="f-workers">Number of line workers</label>
+            <select id="f-workers" name="workers">
+              <option value="">Choose…</option>
+              <option>under 100</option>
+              <option>100–500</option>
+              <option>500–2,000</option>
+              <option>2,000+</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-industry">Industry</label>
+            <select id="f-industry" name="industry">
+              <option value="">Choose…</option>
+              <option>Electronics</option>
+              <option>Auto components</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label for="f-message">Anything we should know?</label>
+            <textarea id="f-message" name="message" rows="4" maxlength="4000" placeholder="For example: the tasks you re-train most often, or the line you have in mind."></textarea>
+          </div>
+        </div>
+        <div class="hp" aria-hidden="true">
+          <label for="f-website">Leave this field empty</label>
+          <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <p id="form-msg" class="form-msg" role="status" aria-live="polite"></p>
+        <button class="btn primary block" type="submit">Request a pilot</button>
+      </form>
+      <div id="form-done" class="form-done" hidden>
+        <div class="done-tick" aria-hidden="true">✓</div>
+        <h2 tabindex="-1">Thanks, we’ll be in touch soon to plan your pilot.</h2>
+        <p>Meanwhile, here is what a station looks like and what the supervisor sees.</p>
+        <a class="btn line" href="/how-it-works">How it works</a>
+      </div>
+    </div>
+
+    <aside class="pilot-aside" aria-labelledby="aside-title">
+      <h2 id="aside-title">What a pilot looks like</h2>
+      <ul class="ticks">
+        <li><b>One line or your training room</b><span>Start where new hires are trained most often.</span></li>
+        <li><b>About 30 days</b><span>Long enough to coach real trainees on real stations.</span></li>
+        <li><b>Your first procedures, captured with you</b><span>We help your senior operators film the tasks.</span></li>
+        <li><b>A supervisor signs off</b><span>Every coached run is logged; certification is a person’s call.</span></li>
+      </ul>
+      <p class="note">Opening pilots with electronics and auto-component plants around Noida, Pune and Chennai.</p>
+    </aside>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
+      <p>A live AI coach for factory workers, in their own language, on an ordinary phone.</p>
+    </div>
+    <nav class="foot-nav" aria-label="Footer">
+      <a href="/how-it-works">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/pilot" aria-current="page">Request a pilot</a>
+      <a href="/app">Open the app</a>
+    </nav>
+  </div>
+  <div class="wrap foot-base"><p>Built with Gemini on Google AI.</p><p>© 2026 Ustaad</p></div>
+</footer>
+</body>
+</html>

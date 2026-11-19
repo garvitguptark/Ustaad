@@ -26,7 +26,9 @@ npm test
 npm start
 ```
 
-4. Open http://localhost:8000 in Chrome. The camera and microphone work on `localhost` without HTTPS.
+4. Open http://localhost:8000 in Chrome for the website, or http://localhost:8000/app for the app. The camera and microphone work on `localhost` without HTTPS.
+
+The website (`site/`) has Home, How it works, Pricing and a Request a pilot form. Pilot requests are saved and listed on the app's Supervisor screen.
 
 Procedures and training records live in `data/`, which is not in git. A fresh copy starts empty, so film or upload a task first.
 

@@ -17,6 +17,8 @@ db.exec(`
     cur INTEGER DEFAULT 0, completed INTEGER DEFAULT 0, signed_by TEXT, signed_at TEXT);
   CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, run_id TEXT, t TEXT, kind TEXT, step INTEGER, detail TEXT);
   CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
+  CREATE TABLE IF NOT EXISTS leads (id INTEGER PRIMARY KEY, created TEXT, name TEXT, email TEXT, phone TEXT, company TEXT,
+    role TEXT, city TEXT, workers TEXT, industry TEXT, message TEXT);
 `);
 // A restart kills any in-flight video processing, so don't leave those spinning forever.
 db.prepare(`UPDATE procedures SET status = 'failed', stage = 'Server restarted during processing. Upload the video again.' WHERE status = 'processing'`).run();
@@ -59,7 +61,8 @@ export function dashboard() {
     const p = procs.find(x => x.id === e.proc_id);
     return p && { procedure: p.title, step: e.step, instruction: p.steps[e.step - 1]?.instruction || '', errors: e.n };
   }).filter(Boolean);
-  return { procedures: procs.map(p => ({ id: p.id, title: p.title, steps: p.steps.length })), runs, matrix, problemSteps };
+  const leads = db.prepare('SELECT * FROM leads ORDER BY id DESC LIMIT 50').all();
+  return { procedures: procs.map(p => ({ id: p.id, title: p.title, steps: p.steps.length })), runs, matrix, problemSteps, leads };
 }
 
 const cell = v => { // quote for CSV, and stop Excel treating a worker's name as a formula

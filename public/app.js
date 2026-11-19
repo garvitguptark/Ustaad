@@ -350,6 +350,11 @@ async function supervisor() {
       </table></div>` : '<p class="muted">Nothing yet.</p>'}
       <p style="margin-top:14px"><a class="btn" href="/api/export.csv" download>Export training records (CSV)</a></p></div>
 
+    <div class="card"><h2>Pilot requests from the website</h2>${d.leads.length ? d.leads.map(l => `<div class="row"><div class="grow">
+      <strong>${esc(l.company)} · ${esc(l.name)}${l.role ? ` (${esc(l.role)})` : ''}</strong>
+      <span class="muted small">${date(l.created)} · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>${l.phone ? ` · ${esc(l.phone)}` : ''}${l.city ? ` · ${esc(l.city)}` : ''}${l.workers ? ` · ${esc(l.workers)} workers` : ''}${l.industry ? ` · ${esc(l.industry)}` : ''}</span>
+      ${l.message ? `<p class="small" style="margin-top:4px">${esc(l.message)}</p>` : ''}</div></div>`).join('') : '<p class="muted">None yet. They appear here when someone fills in the form at /pilot.</p>'}</div>
+
     <div class="card stack" id="models"><h2>Gemini models</h2><p class="muted small">Loading…</p></div>
     <button class="btn" id="lock">Lock supervisor screen</button>`, true);
 

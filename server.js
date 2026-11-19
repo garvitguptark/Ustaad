@@ -11,7 +11,9 @@ import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, transla
 import { handleCoach } from './coach.js';
 
 const PORT = +process.env.PORT || 8000;
-const PUBLIC = path.join(import.meta.dirname, 'public');
+const PUBLIC = path.join(import.meta.dirname, 'public'); // the app, served at /app
+const SITE = path.join(import.meta.dirname, 'site');     // the public website
+const PAGES = { '/': 'index.html', '/how-it-works': 'how-it-works.html', '/pricing': 'pricing.html', '/pilot': 'pilot.html' };
 const ACCESS = process.env.ACCESS_CODE || '', PIN = process.env.SUPERVISOR_PIN || '';
 const MAX_VIDEO = 500 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;
@@ -33,6 +35,7 @@ const need = (req, lvl) => { if (level(req) < lvl) throw new HttpError(lvl === 2
 const cookie = (req, value, age = 30 * 86400) =>
   `ustaad=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
 let badLogins = []; // ponytail: one global limiter, 10 wrong codes a minute. Per-device limits if plants share one server.
+let pilotPosts = []; // ponytail: one global limiter, 30 pilot requests an hour. Per-IP limits if the site gets real traffic.
 
 // ---------- helpers ----------
 const json = (res, body, status = 200, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers }); res.end(JSON.stringify(body)); };
@@ -139,6 +142,23 @@ async function api(req, res, url) {
     return json(res, { ok: true });
   }
 
+  if (route === 'POST pilot') { // public: the website's "Request a pilot" form
+    const t = Date.now(); pilotPosts = pilotPosts.filter(x => t - x < 3600e3);
+    if (pilotPosts.length >= 30) throw new HttpError(429, 'Too many requests right now. Please try again in a little while.');
+    const b = await readJson(req);
+    if (b.website) return json(res, { ok: true }); // honeypot filled in: a bot, so pretend it worked
+    const f = (k, max = 120) => String(b[k] ?? '').trim().slice(0, max);
+    const lead = { name: f('name'), email: f('email'), phone: f('phone', 30), company: f('company'), role: f('role'), city: f('city'),
+      workers: f('workers', 30), industry: f('industry'), message: f('message', 2000) };
+    if (!lead.name || !lead.company || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email))
+      throw new HttpError(400, 'Please fill in your name, a valid work email and your company.');
+    pilotPosts.push(t);
+    db.prepare(`INSERT INTO leads (created, name, email, phone, company, role, city, workers, industry, message)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(now(), ...Object.values(lead));
+    console.log(`New pilot request: ${lead.company} (${lead.name})`);
+    return json(res, { ok: true });
+  }
+
   if (route === 'GET dashboard') { need(req, 2); return json(res, dashboard()); }
   if (route === 'GET export.csv') {
     need(req, 2);
@@ -176,9 +196,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
     const f = /^\/frames\/([0-9a-f-]{36})\/(\d{1,3})\.jpg$/.exec(url.pathname);
     if (f) { need(req, 1); return serveFile(res, framePath(f[1], f[2])); }
-    const file = path.join(PUBLIC, path.normalize(decodeURIComponent(url.pathname)));
-    if (file !== PUBLIC && !file.startsWith(PUBLIC + path.sep)) throw new HttpError(403, 'Forbidden');
-    serveFile(res, file === PUBLIC || url.pathname === '/' ? path.join(PUBLIC, 'index.html') : file);
+    const p = url.pathname.replace(/\/+$/, '') || '/';
+    if (PAGES[p]) return serveFile(res, path.join(SITE, PAGES[p]));
+    if (p === '/app') return serveFile(res, path.join(PUBLIC, 'index.html'));
+    const root = p.startsWith('/assets/') ? SITE : PUBLIC;
+    let rel; try { rel = decodeURIComponent(p); } catch { throw new HttpError(400, 'Bad path'); }
+    const file = path.join(root, path.normalize(rel));
+    if (!file.startsWith(root + path.sep)) throw new HttpError(403, 'Forbidden');
+    serveFile(res, file);
   } catch (e) {
     if (!e.status) console.error(e);
     if (res.headersSent) return res.destroy();
