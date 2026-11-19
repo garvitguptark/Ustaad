@@ -1,40 +1,103 @@
-// ponytail: one SQLite file via Node's built-in driver. Move to Firestore/BigQuery when more than one server instance runs.
+// Storage. With DATABASE_URL set, everything lives in PostgreSQL (AlloyDB on Google Cloud), so it survives restarts
+// and redeploys. Without it, one SQLite file in DATA_DIR, for local use. Every query is async either way, and the
+// SQL below is written to run unchanged on both (placeholders are "?"; PostgreSQL gets them renumbered to $1, $2…).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
 
 export const DATA_DIR = process.env.DATA_DIR || path.join(import.meta.dirname, 'data');
-export const FRAMES_DIR = path.join(DATA_DIR, 'frames');
-fs.mkdirSync(FRAMES_DIR, { recursive: true });
+const LEGACY_FRAMES_DIR = path.join(DATA_DIR, 'frames'); // step pictures used to be files here
+const PG = !!process.env.DATABASE_URL;
 
-export const db = new DatabaseSync(path.join(DATA_DIR, 'ustaad.db'));
-db.exec(`
-  PRAGMA journal_mode = WAL;
+let driver;
+if (PG) {
+  const { default: pg } = await import('pg');
+  // DATABASE_SSL=off for a local database. Otherwise traffic is encrypted; "verify" also checks the server certificate.
+  // ponytail: "require" encrypts without checking who the server is; use "verify" with the server's CA, or the AlloyDB connector, for production.
+  const mode = process.env.DATABASE_SSL || 'require';
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5,
+    ssl: mode === 'off' ? false : { rejectUnauthorized: mode === 'verify' } });
+  const numbered = sql => { let i = 0; return sql.replace(/\?/g, () => `$${++i}`); };
+  driver = {
+    all: async (sql, p) => (await pool.query(numbered(sql), p)).rows,
+    run: async (sql, p) => ({ changes: (await pool.query(numbered(sql), p)).rowCount }),
+    exec: sql => pool.query(sql),
+    close: () => pool.end(),
+  };
+} else {
+  const { DatabaseSync } = await import('node:sqlite');
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const lite = new DatabaseSync(path.join(DATA_DIR, 'ustaad.db'));
+  lite.exec('PRAGMA journal_mode = WAL');
+  driver = {
+    all: async (sql, p) => lite.prepare(sql).all(...p),
+    run: async (sql, p) => ({ changes: Number(lite.prepare(sql).run(...p).changes) }),
+    exec: async sql => lite.exec(sql),
+    close: async () => lite.close(),
+  };
+}
+
+export const db = {
+  kind: PG ? 'postgres' : 'sqlite',
+  all: (sql, ...p) => driver.all(sql, p),
+  get: async (sql, ...p) => (await driver.all(sql, p))[0],
+  run: (sql, ...p) => driver.run(sql, p),
+  close: () => driver.close(),
+};
+
+const AUTO_ID = PG ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY', BLOB = PG ? 'BYTEA' : 'BLOB';
+await driver.exec(`
   CREATE TABLE IF NOT EXISTS procedures (id TEXT PRIMARY KEY, title TEXT, status TEXT, stage TEXT, data TEXT, created TEXT);
   CREATE TABLE IF NOT EXISTS translations (proc_id TEXT, lang TEXT, data TEXT, PRIMARY KEY (proc_id, lang));
+  CREATE TABLE IF NOT EXISTS frames (proc_id TEXT, n INTEGER, jpeg ${BLOB}, PRIMARY KEY (proc_id, n));
   CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, proc_id TEXT, worker TEXT, lang TEXT, started TEXT, ended TEXT,
     cur INTEGER DEFAULT 0, completed INTEGER DEFAULT 0, signed_by TEXT, signed_at TEXT);
-  CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, run_id TEXT, t TEXT, kind TEXT, step INTEGER, detail TEXT);
+  CREATE TABLE IF NOT EXISTS events (id ${AUTO_ID}, run_id TEXT, t TEXT, kind TEXT, step INTEGER, detail TEXT);
   CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
-  CREATE TABLE IF NOT EXISTS leads (id INTEGER PRIMARY KEY, created TEXT, name TEXT, email TEXT, phone TEXT, company TEXT,
+  CREATE TABLE IF NOT EXISTS leads (id ${AUTO_ID}, created TEXT, name TEXT, email TEXT, phone TEXT, company TEXT,
     role TEXT, city TEXT, workers TEXT, industry TEXT, message TEXT);
 `);
 // A restart kills any in-flight video processing, so don't leave those spinning forever.
-db.prepare(`UPDATE procedures SET status = 'failed', stage = 'Server restarted during processing. Upload the video again.' WHERE status IN ('processing', 'waiting')`).run();
+await db.run(`UPDATE procedures SET status = 'failed', stage = 'Server restarted during processing. Upload the video again.' WHERE status IN ('processing', 'waiting')`);
 
 export const now = () => new Date().toISOString();
-export const getSetting = k => db.prepare('SELECT v FROM settings WHERE k = ?').get(k)?.v;
-export const setSetting = (k, v) => db.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').run(k, v);
 
-// Secret that signs login cookies; created once per data folder.
-export const SECRET = getSetting('secret') || (() => { const s = crypto.randomBytes(32).toString('hex'); setSetting('secret', s); return s; })();
+// Settings are read on every procedure build, so they are kept in memory and written through to the database.
+// ponytail: the cache assumes one server instance (Cloud Run max-instances 1); read through to the database if that changes.
+const settings = new Map((await db.all('SELECT k, v FROM settings')).map(r => [r.k, r.v]));
+export const getSetting = k => settings.get(k);
+export async function setSetting(k, v) {
+  await db.run('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', k, v);
+  settings.set(k, v);
+}
 
-export function getProcedure(id) {
-  const r = db.prepare('SELECT * FROM procedures WHERE id = ?').get(id);
+// Secret that signs login cookies; created once per database.
+export const SECRET = getSetting('secret') || await (async () => { const s = crypto.randomBytes(32).toString('hex'); await setSetting('secret', s); return s; })();
+
+export async function getProcedure(id) {
+  const r = await db.get('SELECT * FROM procedures WHERE id = ?', id);
   if (!r) return null;
   const data = r.data ? JSON.parse(r.data) : {};
   return { id: r.id, title: r.title, status: r.status, stage: r.stage, created: r.created, steps: [], safety_gear: [], ...data, title: r.title };
+}
+
+// ---------- step pictures ----------
+export const putFrame = (procId, n, jpeg) =>
+  db.run('INSERT INTO frames (proc_id, n, jpeg) VALUES (?, ?, ?) ON CONFLICT (proc_id, n) DO UPDATE SET jpeg = excluded.jpeg', procId, n, jpeg);
+export async function getFrame(procId, n) {
+  const r = await db.get('SELECT jpeg FROM frames WHERE proc_id = ? AND n = ?', procId, n);
+  return r ? Buffer.from(r.jpeg) : null;
+}
+export const frameSteps = async procId => new Set((await db.all('SELECT n FROM frames WHERE proc_id = ?', procId)).map(r => Number(r.n)));
+export const deleteProcedure = async id => {
+  for (const t of ['procedures WHERE id', 'translations WHERE proc_id', 'frames WHERE proc_id']) await db.run(`DELETE FROM ${t} = ?`, id);
+};
+// One-time move of pictures saved as files by older versions into the database.
+if (fs.existsSync(LEGACY_FRAMES_DIR) && !(await db.get('SELECT n FROM frames LIMIT 1'))) {
+  for (const f of fs.readdirSync(LEGACY_FRAMES_DIR)) {
+    const m = /^([0-9a-f-]{36})-(\d+)\.jpg$/.exec(f);
+    if (m) await putFrame(m[1], +m[2], fs.readFileSync(path.join(LEGACY_FRAMES_DIR, f)));
+  }
 }
 
 // ---------- task search ----------
@@ -57,13 +120,13 @@ const termHit = (term, ws) => ws.some(w => w.startsWith(term)) ? 1 : term.length
 
 // Ranks ready procedures for a query across title, safety gear, tools and every step, in English and in any saved
 // translation, so a worker can search in Hindi or Tamil. Every term must match somewhere. Empty query = newest first.
-// ponytail: scans every procedure per search; fine for a plant's few hundred tasks, move to SQLite FTS5 past ~10,000.
-export function searchProcedures(q, lang = '', limit = 20) {
+// ponytail: scans every procedure per search; fine for a plant's few hundred tasks, move to a database index past ~10,000.
+export async function searchProcedures(q, lang = '', limit = 20) {
   const terms = [...new Set(words(q))].slice(0, 8);
   const trs = {};
-  for (const t of db.prepare('SELECT proc_id, lang, data FROM translations').all()) (trs[t.proc_id] ||= {})[t.lang] = JSON.parse(t.data);
+  for (const t of await db.all('SELECT proc_id, lang, data FROM translations')) (trs[t.proc_id] ||= {})[t.lang] = JSON.parse(t.data);
   const out = [];
-  for (const r of db.prepare(`SELECT id, title, data, created FROM procedures WHERE status = 'ready'`).all()) {
+  for (const r of await db.all(`SELECT id, title, data, created FROM procedures WHERE status = 'ready'`)) {
     const p = JSON.parse(r.data), local = trs[r.id] || {};
     const fields = [ // [weight, text, label for the snippet]
       [5, r.title], ...Object.values(local).map(t => [4, t.title]),
@@ -87,7 +150,7 @@ export function searchProcedures(q, lang = '', limit = 20) {
 }
 
 export const logEvent = (runId, kind, step, detail = '') =>
-  db.prepare('INSERT INTO events (run_id, t, kind, step, detail) VALUES (?, ?, ?, ?, ?)').run(runId, now(), kind, step ?? null, detail);
+  db.run('INSERT INTO events (run_id, t, kind, step, detail) VALUES (?, ?, ?, ?, ?)', runId, now(), kind, step ?? null, detail);
 
 // Skill status of one worker on one procedure, from all their runs on it.
 export function skillStatus(runs) {
@@ -96,21 +159,21 @@ export function skillStatus(runs) {
   return runs.length ? 'in training' : '';
 }
 
-export function dashboard() {
-  const procs = db.prepare(`SELECT id, title, data FROM procedures WHERE status = 'ready' ORDER BY created`).all()
+export async function dashboard() {
+  const procs = (await db.all(`SELECT id, title, data FROM procedures WHERE status = 'ready' ORDER BY created`))
     .map(p => ({ id: p.id, title: p.title, steps: JSON.parse(p.data).steps }));
-  const runs = db.prepare(`SELECT r.*, p.title AS proc_title,
-      (SELECT COUNT(*) FROM events e WHERE e.run_id = r.id AND e.kind = 'error') AS errors
-    FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started DESC`).all();
+  const runs = await db.all(`SELECT r.*, p.title AS proc_title,
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM events e WHERE e.run_id = r.id AND e.kind = 'error') AS errors
+    FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started DESC`);
   const workers = [...new Set(runs.map(r => r.worker))].sort();
   const matrix = workers.map(w => ({ worker: w, skills: procs.map(p => skillStatus(runs.filter(r => r.worker === w && r.proc_id === p.id))) }));
-  const errs = db.prepare(`SELECT r.proc_id, e.step, COUNT(*) AS n FROM events e JOIN runs r ON r.id = e.run_id
-    WHERE e.kind = 'error' AND e.step IS NOT NULL GROUP BY r.proc_id, e.step ORDER BY n DESC`).all();
+  const errs = await db.all(`SELECT r.proc_id, e.step, CAST(COUNT(*) AS INTEGER) AS n FROM events e JOIN runs r ON r.id = e.run_id
+    WHERE e.kind = 'error' AND e.step IS NOT NULL GROUP BY r.proc_id, e.step ORDER BY n DESC`);
   const problemSteps = errs.slice(0, 8).map(e => {
     const p = procs.find(x => x.id === e.proc_id);
     return p && { procedure: p.title, step: e.step, instruction: p.steps[e.step - 1]?.instruction || '', errors: e.n };
   }).filter(Boolean);
-  const leads = db.prepare('SELECT * FROM leads ORDER BY id DESC LIMIT 50').all();
+  const leads = await db.all('SELECT * FROM leads ORDER BY id DESC LIMIT 50');
   return { procedures: procs.map(p => ({ id: p.id, title: p.title, steps: p.steps.length })), runs, matrix, problemSteps, leads };
 }
 
@@ -120,11 +183,10 @@ const cell = v => { // quote for CSV, and stop Excel treating a worker's name as
   return `"${s.replace(/"/g, '""')}"`;
 };
 
-export function exportCsv() {
+export async function exportCsv() {
   const rows = [['run_id', 'worker', 'procedure', 'language', 'started', 'ended', 'steps_done', 'steps_total', 'completed', 'errors', 'error_details', 'signed_off_by', 'signed_off_at']];
-  const getErrs = db.prepare(`SELECT step, detail FROM events WHERE run_id = ? AND kind = 'error' ORDER BY id`);
-  for (const r of db.prepare('SELECT r.*, p.title AS proc_title, p.data FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started').all()) {
-    const errs = getErrs.all(r.id);
+  for (const r of await db.all('SELECT r.*, p.title AS proc_title, p.data FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started')) {
+    const errs = await db.all(`SELECT step, detail FROM events WHERE run_id = ? AND kind = 'error' ORDER BY id`, r.id);
     rows.push([r.id, r.worker, r.proc_title ?? '(deleted)', r.lang, r.started, r.ended, r.cur, r.data ? JSON.parse(r.data).steps.length : '',
       r.completed ? 'yes' : 'no', errs.length, errs.map(e => `step ${e.step}: ${e.detail}`).join(' | '), r.signed_by, r.signed_at]);
   }

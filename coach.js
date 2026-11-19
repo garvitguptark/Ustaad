@@ -64,9 +64,9 @@ HOW TO COACH
 - You do not certify anyone. When all steps are done, congratulate them and say a supervisor will sign off.`;
 }
 
-export function handleCoach(ws, runId) {
-  const run = db.prepare('SELECT * FROM runs WHERE id = ?').get(runId);
-  const p = run && getProcedure(run.proc_id);
+export async function handleCoach(ws, runId) {
+  const run = await db.get('SELECT * FROM runs WHERE id = ?', runId);
+  const p = run && await getProcedure(run.proc_id);
   if (!p || p.status !== 'ready' || run.ended) return ws.close(4004, 'Unknown or finished run');
 
   const state = { cur: run.cur, total: p.steps.length };
@@ -121,8 +121,8 @@ export function handleCoach(ws, runId) {
       const isNext = fc.name === 'next_step' && Number(fc.args?.step_number) === state.cur + 1;
       const refused = isNext ? await checkStep(state.cur) : '';
       const r = refused ? { result: refused } : applyToolCall(state, fc.name, fc.args);
-      if (r.event) logEvent(runId, r.event.kind, r.event.step, r.event.detail);
-      if (r.event?.kind === 'step') db.prepare('UPDATE runs SET cur = ?, completed = ? WHERE id = ?').run(state.cur, +(state.cur === state.total), runId);
+      if (r.event) await logEvent(runId, r.event.kind, r.event.step, r.event.detail);
+      if (r.event?.kind === 'step') await db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId);
       if (r.client) send(r.client);
       functionResponses.push({ id: fc.id, name: fc.name, response: { result: r.result } });
     }
@@ -185,7 +185,8 @@ export function handleCoach(ws, runId) {
     closed = true;
     clearInterval(nudge);
     session?.close();
-    db.prepare('UPDATE runs SET ended = ?, cur = ?, completed = ? WHERE id = ?').run(now(), state.cur, +(state.cur === state.total), runId);
+    db.run('UPDATE runs SET ended = ?, cur = ?, completed = ? WHERE id = ?', now(), state.cur, +(state.cur === state.total), runId)
+      .catch(e => console.error('Could not save the end of run', runId, e.message));
   });
   ws.on('error', () => ws.close());
 

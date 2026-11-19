@@ -45,6 +45,31 @@ Before you share a link, set `ACCESS_CODE` and `SUPERVISOR_PIN` in `.env`. Witho
 
 On Android Chrome, open the menu and choose **Add to Home screen** to install it like an app.
 
+## Live on Google Cloud
+
+Ustaad runs on Cloud Run in Mumbai (`asia-south1`), project `ustaad-515215`:
+
+```bash
+gcloud run deploy ustaad --source . --region asia-south1 --allow-unauthenticated --env-vars-file cloudrun-env.yaml --timeout 3600 --min-instances 1 --max-instances 1 --session-affinity --memory 1Gi
+```
+
+`cloudrun-env.yaml` holds `GEMINI_API_KEY`, `ACCESS_CODE`, `SUPERVISOR_PIN` and either `DATABASE_URL` or `DATA_DIR: /tmp/ustaad-data`. It is made from `.env` and never committed.
+
+## Keep the data in AlloyDB
+
+Without `DATABASE_URL`, Cloud Run keeps data in its temporary disk, which is wiped on every redeploy. To keep it in AlloyDB:
+
+1. In Cloud Console, open **AlloyDB** and use the **AlloyDB Express** card to create a cluster in `asia-south1` (PostgreSQL 18). Note its host and the `postgres` password.
+2. Copy the procedures, step pictures and records from this computer into it, once:
+
+```bash
+DATABASE_URL=postgres://postgres:PASSWORD@HOST:5432/postgres npm run copy-to-postgres
+```
+
+3. Put the same `DATABASE_URL` in `cloudrun-env.yaml` instead of `DATA_DIR`, and redeploy.
+
+The app creates its tables on first start. `npm test` runs against PostgreSQL too when `DATABASE_URL` points at an empty, throwaway database.
+
 ## How it is built
 
 | File | Job |
@@ -52,9 +77,11 @@ On Android Chrome, open the menu and choose **Add to Home screen** to install it
 | `server.js` | Web server, API, access codes, static files |
 | `gemini.js` | Writes a procedure from a video, translates it, lists models |
 | `coach.js` | Bridges the phone to a Gemini Live session and logs every step and correction |
-| `db.js` | SQLite database in `data/`, skill matrix, CSV export |
+| `db.js` | Storage: PostgreSQL/AlloyDB when `DATABASE_URL` is set, else SQLite in `data/`; search, skill matrix, CSV export |
 | `public/` | The phone app (plain HTML, CSS and JavaScript, no build step) |
-| `test.js` | Self-check for step tracking and records: `npm test` |
+| `test.js` | Self-check for step tracking, search and storage: `npm test` |
+| `copy-to-postgres.js` | One-time copy of local data into PostgreSQL/AlloyDB |
+| `.agents/skills/ustaad-rules/` | Agent Skill: safety, records and secrets rules for coding agents |
 
 The Gemini key never leaves the server. Model names can be changed on the Supervisor screen.
 
@@ -62,5 +89,5 @@ The Gemini key never leaves the server. Model names can be changed on the Superv
 
 - Step pictures for YouTube links. Gemini watches the video on YouTube, so no key frames are saved.
 - Nano Banana step cards and separate TTS voice-overs. The cards use frames from the expert's video and the coach speaks live.
-- Cloud Run, Firestore and BigQuery. Everything is one Node process and one SQLite file.
+- BigQuery analytics, and vector (meaning-based) search in AlloyDB.
 - Per-person logins. There is one access code per plant and one supervisor PIN.

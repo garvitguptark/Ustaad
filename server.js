@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { db, FRAMES_DIR, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, searchProcedures } from './db.js';
+import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, searchProcedures, putFrame, getFrame, frameSteps, deleteProcedure } from './db.js';
 import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId, rankModels } from './gemini.js';
 import { handleCoach } from './coach.js';
 
@@ -46,8 +46,8 @@ async function readBody(req, max) {
   return Buffer.concat(chunks);
 }
 async function readJson(req) { try { return JSON.parse((await readBody(req, 1e5)).toString() || '{}'); } catch (e) { throw e.status ? e : new HttpError(400, 'Bad JSON'); } }
-const framePath = (id, n) => path.join(FRAMES_DIR, `${id}-${n}.jpg`);
-const readyProc = id => { const p = UUID.test(id) && getProcedure(id); if (!p) throw new HttpError(404, 'Procedure not found'); return p; };
+const readyProc = async id => { const p = UUID.test(id) && await getProcedure(id); if (!p) throw new HttpError(404, 'Procedure not found'); return p; };
+const quietly = promise => promise.catch(e => console.error('Database write failed:', e.message)); // for writes nobody waits on
 
 // ---------- API ----------
 async function api(req, res, url) {
@@ -56,8 +56,8 @@ async function api(req, res, url) {
   if (route === 'GET state') {
     const lvl = level(req);
     return json(res, { level: lvl, hasKey: hasKey(), langs: LANGS,
-      procedures: lvl ? db.prepare('SELECT id, title, status, stage, created FROM procedures ORDER BY created DESC').all() : [],
-      workers: lvl ? db.prepare('SELECT DISTINCT worker FROM runs ORDER BY worker').all().map(r => r.worker) : [] });
+      procedures: lvl ? await db.all('SELECT id, title, status, stage, created FROM procedures ORDER BY created DESC') : [],
+      workers: lvl ? (await db.all('SELECT DISTINCT worker FROM runs ORDER BY worker')).map(r => r.worker) : [] });
   }
 
   if (route === 'POST login') {
@@ -93,19 +93,19 @@ async function api(req, res, url) {
     }
     // The models the person ticked, best first. Without any, the default model and its backups are tried automatically.
     const models = [...new Set((url.searchParams.get('models') || '').split(',').map(s => s.trim()).filter(s => /^[\w.-]{1,100}$/.test(s)))].slice(0, 8);
-    db.prepare(`INSERT INTO procedures (id, title, status, stage, created) VALUES (?, ?, 'processing', ?, ?)`).run(id, title || 'New procedure', source.youtube ? 'Link received' : 'Video received', now());
-    const stage = db.prepare('UPDATE procedures SET stage = ? WHERE id = ?');
+    await db.run(`INSERT INTO procedures (id, title, status, stage, created) VALUES (?, ?, 'processing', ?, ?)`, id, title || 'New procedure', source.youtube ? 'Link received' : 'Video received', now());
+    const stage = s => quietly(db.run('UPDATE procedures SET stage = ? WHERE id = ?', s, id));
     // Pauses the build with a question the Film a task screen shows; the answer arrives at POST procedures/:id/answer.
     // Nobody answering for 15 minutes counts as Stop, so an abandoned upload doesn't wait forever.
     const ask = (text, options) => new Promise(resolve => {
       const timer = setTimeout(() => answer('stop'), 15 * 60e3);
-      const answer = choice => { clearTimeout(timer); questions.delete(id); db.prepare(`UPDATE procedures SET status = 'processing' WHERE id = ?`).run(id); resolve(choice); };
+      const answer = choice => { clearTimeout(timer); questions.delete(id); quietly(db.run(`UPDATE procedures SET status = 'processing' WHERE id = ?`, id)); resolve(choice); };
       questions.set(id, { text, options, answer });
-      db.prepare(`UPDATE procedures SET status = 'waiting', stage = ? WHERE id = ?`).run(text, id);
+      quietly(db.run(`UPDATE procedures SET status = 'waiting', stage = ? WHERE id = ?`, text, id));
     });
-    buildProcedure(source, s => stage.run(s, id), { models, ask })
-      .then(p => db.prepare(`UPDATE procedures SET status = 'ready', stage = '', title = ?, data = ? WHERE id = ?`).run(title || p.title, JSON.stringify(p), id))
-      .catch(e => { console.error('Procedure build failed:', e.message); db.prepare(`UPDATE procedures SET status = 'failed', stage = ? WHERE id = ?`).run(e.message.slice(0, 300), id); })
+    buildProcedure(source, stage, { models, ask })
+      .then(p => db.run(`UPDATE procedures SET status = 'ready', stage = '', title = ?, data = ? WHERE id = ?`, title || p.title, JSON.stringify(p), id))
+      .catch(e => { console.error('Procedure build failed:', e.message); return quietly(db.run(`UPDATE procedures SET status = 'failed', stage = ? WHERE id = ?`, e.message.slice(0, 300), id)); })
       .finally(() => fs.rm(tmp, { force: true }, () => {}));
     return json(res, { id }, 202);
   }
@@ -120,11 +120,11 @@ async function api(req, res, url) {
   if (route === 'GET search') {
     need(req, 1);
     const lang = url.searchParams.get('lang') || '';
-    return json(res, { results: searchProcedures((url.searchParams.get('q') || '').slice(0, 200), LANGS[lang] ? lang : '') });
+    return json(res, { results: await searchProcedures((url.searchParams.get('q') || '').slice(0, 200), LANGS[lang] ? lang : '') });
   }
 
   if (seg[0] === 'procedures' && seg[1]) {
-    const p = readyProc(seg[1]);
+    const p = await readyProc(seg[1]);
     if (m === 'POST' && seg[2] === 'answer') {
       need(req, 1);
       const q = questions.get(p.id), { choice } = await readJson(req);
@@ -137,13 +137,14 @@ async function api(req, res, url) {
       need(req, 1);
       const q = questions.get(p.id);
       if (q) p.question = { text: q.text, options: q.options };
-      p.frames = p.steps.map((_, i) => fs.existsSync(framePath(p.id, i + 1)));
+      const have = await frameSteps(p.id);
+      p.frames = p.steps.map((_, i) => have.has(i + 1));
       const lang = url.searchParams.get('lang');
       if (p.status === 'ready' && lang && lang !== 'en' && LANGS[lang]) {
-        const row = db.prepare('SELECT data FROM translations WHERE proc_id = ? AND lang = ?').get(p.id, lang);
+        const row = await db.get('SELECT data FROM translations WHERE proc_id = ? AND lang = ?', p.id, lang);
         try {
           p.local = row ? JSON.parse(row.data) : await translateProcedure(p, lang);
-          if (!row) db.prepare('INSERT OR REPLACE INTO translations (proc_id, lang, data) VALUES (?, ?, ?)').run(p.id, lang, JSON.stringify(p.local));
+          if (!row) await db.run('INSERT INTO translations (proc_id, lang, data) VALUES (?, ?, ?) ON CONFLICT (proc_id, lang) DO UPDATE SET data = excluded.data', p.id, lang, JSON.stringify(p.local));
         } catch (e) { console.error('Translation failed:', e.message); } // the coach still speaks the language; cards fall back to English
       }
       return json(res, p);
@@ -154,33 +155,31 @@ async function api(req, res, url) {
       if (!(Number.isInteger(n) && n >= 1 && n <= p.steps.length)) throw new HttpError(400, 'No such step');
       const img = await readBody(req, 1.5e6);
       if (img[0] !== 0xff || img[1] !== 0xd8) throw new HttpError(400, 'Not a JPEG');
-      fs.writeFileSync(framePath(p.id, n), img);
+      await putFrame(p.id, n, img);
       return json(res, { ok: true });
     }
     if (m === 'DELETE' && !seg[2]) {
       need(req, 2);
       questions.get(p.id)?.answer('stop'); // a build waiting on "switch model?" ends instead of waiting 15 minutes
-      db.prepare('DELETE FROM procedures WHERE id = ?').run(p.id);
-      db.prepare('DELETE FROM translations WHERE proc_id = ?').run(p.id);
-      p.steps.forEach((_, i) => fs.rm(framePath(p.id, i + 1), { force: true }, () => {}));
+      await deleteProcedure(p.id);
       return json(res, { ok: true }); // runs are kept: they are training records
     }
   }
 
   if (route === 'POST runs' && !seg[1]) {
     need(req, 1);
-    const { procId, worker, lang } = await readJson(req), p = readyProc(String(procId));
+    const { procId, worker, lang } = await readJson(req), p = await readyProc(String(procId));
     const name = String(worker || '').trim().slice(0, 80);
     if (p.status !== 'ready' || !name || !LANGS[lang]) throw new HttpError(400, 'Pick a task, a name and a language');
     const id = crypto.randomUUID();
-    db.prepare('INSERT INTO runs (id, proc_id, worker, lang, started) VALUES (?, ?, ?, ?, ?)').run(id, p.id, name, lang, now());
+    await db.run('INSERT INTO runs (id, proc_id, worker, lang, started) VALUES (?, ?, ?, ?, ?)', id, p.id, name, lang, now());
     return json(res, { id });
   }
   if (route === 'POST runs' && seg[2] === 'signoff') {
     need(req, 2);
     const name = String((await readJson(req)).name || '').trim().slice(0, 80);
     if (!name) throw new HttpError(400, 'Supervisor name needed');
-    const r = db.prepare('UPDATE runs SET signed_by = ?, signed_at = ? WHERE id = ? AND completed = 1 AND signed_by IS NULL').run(name, now(), seg[1]);
+    const r = await db.run('UPDATE runs SET signed_by = ?, signed_at = ? WHERE id = ? AND completed = 1 AND signed_by IS NULL', name, now(), seg[1]);
     if (!r.changes) throw new HttpError(409, 'Only a completed, unsigned run can be signed off');
     return json(res, { ok: true });
   }
@@ -196,17 +195,18 @@ async function api(req, res, url) {
     if (!lead.name || !lead.company || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email))
       throw new HttpError(400, 'Please fill in your name, a valid work email and your company.');
     pilotPosts.push(t);
-    db.prepare(`INSERT INTO leads (created, name, email, phone, company, role, city, workers, industry, message)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(now(), ...Object.values(lead));
+    await db.run(`INSERT INTO leads (created, name, email, phone, company, role, city, workers, industry, message)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, now(), ...Object.values(lead));
     console.log(`New pilot request: ${lead.company} (${lead.name})`);
     return json(res, { ok: true });
   }
 
-  if (route === 'GET dashboard') { need(req, 2); return json(res, dashboard()); }
+  if (route === 'GET dashboard') { need(req, 2); return json(res, await dashboard()); }
   if (route === 'GET export.csv') {
     need(req, 2);
+    const csv = await exportCsv(); // build it first, so a database error still gets a proper error response
     res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="ustaad-training-records-${now().slice(0, 10)}.csv"` });
-    return res.end(exportCsv());
+    return res.end(csv);
   }
   if (route === 'GET settings') {
     need(req, 2);
@@ -217,7 +217,7 @@ async function api(req, res, url) {
   if (route === 'POST settings') {
     need(req, 2);
     const b = await readJson(req);
-    for (const k of ['modelSop', 'modelLive']) if (typeof b[k] === 'string' && /^[\w.-]{1,100}$/.test(b[k])) setSetting(k, b[k]);
+    for (const k of ['modelSop', 'modelLive']) if (typeof b[k] === 'string' && /^[\w.-]{1,100}$/.test(b[k])) await setSetting(k, b[k]);
     return json(res, { ok: true });
   }
   throw new HttpError(404, 'Not found');
@@ -238,7 +238,13 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
     const f = /^\/frames\/([0-9a-f-]{36})\/(\d{1,3})\.jpg$/.exec(url.pathname);
-    if (f) { need(req, 1); return serveFile(res, framePath(f[1], f[2])); }
+    if (f) {
+      need(req, 1);
+      const jpeg = await getFrame(f[1], +f[2]);
+      if (!jpeg) throw new HttpError(404, 'Not found');
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
+      return res.end(jpeg);
+    }
     const p = url.pathname.replace(/\/+$/, '') || '/';
     if (PAGES[p]) return serveFile(res, path.join(SITE, PAGES[p]));
     if (p === '/app') return serveFile(res, path.join(PUBLIC, 'index.html'));
@@ -260,7 +266,7 @@ server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, 'http://x'), run = url.searchParams.get('run') || '';
   let originHost = ''; try { originHost = new URL(req.headers.origin).host; } catch {}
   if (url.pathname !== '/ws/coach' || level(req) < 1 || originHost !== req.headers.host || !UUID.test(run)) return socket.destroy();
-  wss.handleUpgrade(req, socket, head, ws => handleCoach(ws, run));
+  wss.handleUpgrade(req, socket, head, ws => handleCoach(ws, run).catch(e => { console.error('Coach failed to start:', e.message); ws.close(1011, 'Server error'); }));
 });
 
 server.listen(PORT, () => {
