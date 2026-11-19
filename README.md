@@ -47,28 +47,47 @@ On Android Chrome, open the menu and choose **Add to Home screen** to install it
 
 ## Live on Google Cloud
 
-Ustaad runs on Cloud Run in Mumbai (`asia-south1`), project `ustaad-515215`:
+Ustaad runs on Cloud Run in Mumbai (`asia-south1`), project `ustaad-515215`, at
+https://ustaad-762434999940.asia-south1.run.app. Its data lives in **AlloyDB Express** (PostgreSQL 18) in Singapore
+(`asia-southeast1`, cluster `ustaad-db`, instance `ustaad-primary`), because Express is not offered in India. For data
+residency in production, move to standard AlloyDB in `asia-south1`.
+
+Each Cloud Run instance runs two containers:
+
+| Container | Job |
+| --- | --- |
+| `app` | Ustaad itself, on port 8080. Starts only after `proxy` reports ready. |
+| `proxy` | Google's AlloyDB Auth Proxy (`gcr.io/alloydb-connectors/alloydb-auth-proxy`). Opens `127.0.0.1:5432` to AlloyDB with short-lived certificates tied to the Cloud Run service account, so the app connects with `DATABASE_SSL=off`. |
+
+The Cloud Run service account needs the roles `AlloyDB Client` and `Service Usage Consumer`, and `Cloud Run Builder` for source builds.
+
+To release a new version:
 
 ```bash
-gcloud run deploy ustaad --source . --region asia-south1 --allow-unauthenticated --env-vars-file cloudrun-env.yaml --timeout 3600 --min-instances 1 --max-instances 1 --session-affinity --memory 1Gi
+gcloud builds submit --region asia-south1 --pack image=asia-south1-docker.pkg.dev/ustaad-515215/cloud-run-source-deploy/ustaad:TAG .
+gcloud run services replace ustaad-service.yaml --region asia-south1
 ```
 
-`cloudrun-env.yaml` holds `GEMINI_API_KEY`, `ACCESS_CODE`, `SUPERVISOR_PIN` and either `DATABASE_URL` or `DATA_DIR: /tmp/ustaad-data`. It is made from `.env` and never committed.
+`ustaad-service.yaml` describes both containers (image `ustaad:TAG`, the proxy and its `/startup` probe on port 9090,
+min and max one instance, session affinity, a 3600 s timeout) and the app's environment: `GEMINI_API_KEY`,
+`ACCESS_CODE`, `SUPERVISOR_PIN`, `DATABASE_URL=postgres://postgres:PASSWORD@127.0.0.1:5432/postgres` and
+`DATABASE_SSL=off`. It holds secrets, so it is kept outside the repository and never committed.
 
-## Keep the data in AlloyDB
+To change only the app's settings: `gcloud run services update ustaad --region asia-south1 --container app --update-env-vars KEY=VALUE`.
 
-Without `DATABASE_URL`, Cloud Run keeps data in its temporary disk, which is wiped on every redeploy. To keep it in AlloyDB:
+## Copy data into AlloyDB
 
-1. In Cloud Console, open **AlloyDB** and use the **AlloyDB Express** card to create a cluster in `asia-south1` (PostgreSQL 18). Note its host and the `postgres` password.
-2. Copy the procedures, step pictures and records from this computer into it, once:
+From a computer, run the Auth Proxy locally (signed in with `gcloud auth print-access-token`, or application default
+credentials) and point the copy tool at it. It copies procedures, step pictures, translations and records once, and
+running it again adds nothing:
 
 ```bash
-DATABASE_URL=postgres://postgres:PASSWORD@HOST:5432/postgres npm run copy-to-postgres
+docker run -d -p 127.0.0.1:55433:5432 gcr.io/alloydb-connectors/alloydb-auth-proxy:latest --address 0.0.0.0 --public-ip --token "$(gcloud auth print-access-token)" projects/ustaad-515215/locations/asia-southeast1/clusters/ustaad-db/instances/ustaad-primary
+DATABASE_URL=postgres://postgres:PASSWORD@127.0.0.1:55433/postgres DATABASE_SSL=off npm run copy-to-postgres
 ```
 
-3. Put the same `DATABASE_URL` in `cloudrun-env.yaml` instead of `DATA_DIR`, and redeploy.
-
-The app creates its tables on first start. `npm test` runs against PostgreSQL too when `DATABASE_URL` points at an empty, throwaway database.
+The app creates its tables on first start. `npm test` runs against PostgreSQL too when `DATABASE_URL` points at an
+empty, throwaway database.
 
 ## How it is built
 
