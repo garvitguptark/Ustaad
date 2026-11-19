@@ -12,18 +12,19 @@ export function ai() {
 
 // Gemini errors arrive as raw JSON text; show people the sentence inside.
 const clean = e => { try { return new Error(JSON.parse(e.message).error.message); } catch { return e; } };
-// The newest models are sometimes overloaded (429/503) or hang (504). Give the main one 90 s, then fall back (with 5 minutes) to an older, steadier one.
-// ponytail: fixed fallback name; make it a setting if it ever needs to differ per plant.
-const FALLBACK = process.env.MODEL_FALLBACK || 'gemini-2.5-flash';
+// Models are sometimes overloaded (429/503), hang (504) or are closed to new projects (404). Try the chosen one,
+// then each backup in turn. MODEL_FALLBACK in .env takes a comma-separated list to change the order.
+const FALLBACKS = (process.env.MODEL_FALLBACK || 'gemini-3.5-flash-lite,gemini-3.5-flash,gemini-2.5-flash').split(',').map(s => s.trim()).filter(Boolean);
 async function generate(g, req) {
-  const models = [...new Set([req.model, FALLBACK])];
+  const models = [...new Set([req.model, ...FALLBACKS])];
   for (const [i, model] of models.entries()) {
-    try { return await g.models.generateContent({ ...req, model, config: { ...req.config, httpOptions: { timeout: i ? 300000 : 90000, apiVersion: 'v1beta' } } }); }
+    try { return await g.models.generateContent({ ...req, model, config: { ...req.config, httpOptions: { timeout: i ? 180000 : 90000, apiVersion: 'v1beta' } } }); }
     catch (e) {
-      if (i === models.length - 1 || ![429, 503, 504].includes(e.status)) throw clean(e);
-      console.warn(`${model} unavailable (${e.status}); falling back to ${models[i + 1]}`);
+      if (![404, 429, 503, 504].includes(e.status)) throw clean(e);
+      console.warn(`${model} unavailable (${e.status})${models[i + 1] ? `; trying ${models[i + 1]}` : ''}`);
     }
   }
+  throw Object.assign(new Error('Gemini is busy right now: every model was overloaded or too slow. Wait a few minutes and try again.'), { busy: true });
 }
 
 let modelCache;
@@ -59,21 +60,37 @@ const procedureSchema = {
   required: ['title', 'steps', 'safety_gear'],
 };
 
-export async function buildProcedure(videoPath, mimeType, onStage) {
+// Returns the video ID of a youtube.com/watch, youtu.be or youtube.com/shorts link, or '' if it isn't one.
+export function youtubeId(link) {
+  let u; try { u = new URL(String(link).trim()); } catch { return ''; }
+  const host = u.hostname.replace(/^(www\.|m\.|music\.)/, ''), id = /^[\w-]{11}$/;
+  const v = host === 'youtu.be' ? u.pathname.slice(1) : host === 'youtube.com'
+    ? (u.pathname === '/watch' ? u.searchParams.get('v') : u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1]) : '';
+  return id.test(v || '') ? v : '';
+}
+
+// source is { path, mimeType } for an uploaded file, or { youtube: videoId } for a public YouTube video,
+// which Gemini watches straight from YouTube with no download.
+export async function buildProcedure(source, onStage) {
   const g = ai();
-  onStage('Sending the video to Gemini');
-  let f = await g.files.upload({ file: videoPath, config: { mimeType } });
-  while (f.state === 'PROCESSING') {
-    onStage('Gemini is watching the video');
-    await new Promise(r => setTimeout(r, 3000));
-    f = await g.files.get({ name: f.name });
+  let f, video;
+  if (source.youtube) video = { fileData: { fileUri: `https://www.youtube.com/watch?v=${source.youtube}` } };
+  else {
+    onStage('Sending the video to Gemini');
+    f = await g.files.upload({ file: source.path, config: { mimeType: source.mimeType } });
+    while (f.state === 'PROCESSING') {
+      onStage('Gemini is watching the video');
+      await new Promise(r => setTimeout(r, 3000));
+      f = await g.files.get({ name: f.name });
+    }
+    if (f.state === 'FAILED') throw new Error('Gemini could not process this video. Try a shorter clip or MP4 format.');
+    video = createPartFromUri(f.uri, f.mimeType);
   }
-  if (f.state === 'FAILED') throw new Error('Gemini could not process this video. Try a shorter clip or MP4 format.');
-  onStage('Writing the procedure');
+  onStage(source.youtube ? 'Gemini is watching the YouTube video' : 'Writing the procedure');
   try {
     const res = await generate(g, {
       model: sopModel(),
-      contents: createUserContent([createPartFromUri(f.uri, f.mimeType),
+      contents: createUserContent([video,
         'You are a manufacturing training engineer. This video shows an experienced worker doing a shop-floor task while explaining it, ' +
         'possibly in Hindi, Tamil, Marathi or another Indian language. Write the standard work procedure in plain English. ' +
         'List every step in order, one physical action per step, in words a first-time factory worker understands. ' +
@@ -82,9 +99,14 @@ export async function buildProcedure(videoPath, mimeType, onStage) {
     });
     const p = JSON.parse(res.text);
     if (!p.steps?.length) throw new Error('Gemini found no steps in this video.');
+    if (source.youtube) p.source = `https://www.youtube.com/watch?v=${source.youtube}`;
     return p;
+  } catch (e) {
+    // A private, age-restricted or removed video fails inside Gemini with a vague message, so add the likely cause.
+    if (source.youtube && !e.busy && !/no steps/.test(e.message)) e.message += ' (The YouTube video must be public and not age-restricted.)';
+    throw e;
   } finally {
-    g.files.delete({ name: f.name }).catch(() => {});
+    if (f) g.files.delete({ name: f.name }).catch(() => {});
   }
 }
 

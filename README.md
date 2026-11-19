@@ -2,7 +2,7 @@
 
 Live AI coach for factory workers, in their own language, on an ordinary phone.
 
-1. **Capture**: a senior operator films a task once. Gemini writes the procedure, with a key frame for every step.
+1. **Capture**: a senior operator films a task once, or you paste a public YouTube link. Gemini writes the procedure, with a key frame for every step of an uploaded video.
 2. **Coach**: a phone on a stand watches the trainee and talks them through each step in Hindi, Tamil, Marathi, Telugu, Bengali or English. It catches skipped steps, wrong order, mistakes and missing safety gear.
 3. **Certify**: every run is logged step by step. A supervisor signs off, sees the skill matrix and the steps that cause mistakes, and exports training records as CSV.
 
@@ -59,6 +59,7 @@ The Gemini key never leaves the server. Model names can be changed on the Superv
 
 ## Not built yet
 
+- Step pictures for YouTube links. Gemini watches the video on YouTube, so no key frames are saved.
 - Nano Banana step cards and separate TTS voice-overs. The cards use frames from the expert's video and the coach speaks live.
 - Cloud Run, Firestore and BigQuery. Everything is one Node process and one SQLite file.
 - Per-person logins. There is one access code per plant and one supervisor PIN.

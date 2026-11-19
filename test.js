@@ -26,6 +26,13 @@ assert.equal(skillStatus([{ completed: 0 }]), 'in training');
 assert.equal(skillStatus([{ completed: 0 }, { completed: 1 }]), 'awaiting sign-off');
 assert.equal(skillStatus([{ completed: 1, signed_by: 'Meena' }]), 'certified');
 
+const { youtubeId } = await import('./gemini.js');
+for (const link of ['https://www.youtube.com/watch?v=Qps9woUGkvI', 'https://youtu.be/Qps9woUGkvI?t=30', 'https://m.youtube.com/watch?v=Qps9woUGkvI&list=x',
+  'https://www.youtube.com/shorts/Qps9woUGkvI', ' https://youtube.com/watch?v=Qps9woUGkvI '])
+  assert.equal(youtubeId(link), 'Qps9woUGkvI', link);
+for (const bad of ['', 'Qps9woUGkvI', 'https://evil.com/watch?v=Qps9woUGkvI', 'https://notyoutube.com/watch?v=Qps9woUGkvI', 'https://www.youtube.com/watch?v=short', 'javascript:alert(1)'])
+  assert.equal(youtubeId(bad), '', bad);
+
 db.prepare(`INSERT INTO runs (id, proc_id, worker, lang, started) VALUES ('r1', 'gone', '=cmd()', 'hi', 'now')`).run();
 assert.ok(exportCsv().includes(`"'=cmd()"`)); // spreadsheet formulas in names are neutralised
 

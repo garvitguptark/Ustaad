@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { db, FRAMES_DIR, SECRET, now, getProcedure, setSetting, dashboard, exportCsv } from './db.js';
-import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure } from './gemini.js';
+import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId } from './gemini.js';
 import { handleCoach } from './coach.js';
 
 const PORT = +process.env.PORT || 8000;
@@ -76,15 +76,23 @@ async function api(req, res, url) {
     need(req, 1);
     if (!hasKey()) throw new HttpError(503, 'The server has no Gemini API key yet. Add GEMINI_API_KEY to .env and restart.');
     const mime = (req.headers['content-type'] || '').split(';')[0];
-    if (!mime.startsWith('video/')) throw new HttpError(400, 'Upload a video file');
     const id = crypto.randomUUID(), tmp = path.join(os.tmpdir(), `ustaad-${id}`), title = (url.searchParams.get('title') || '').trim().slice(0, 120);
-    let size = 0;
-    try {
-      await pipeline(req, async function* (src) { for await (const c of src) { size += c.length; if (size > MAX_VIDEO) throw new HttpError(413, 'Video is over 500 MB. Film a shorter clip.'); yield c; } }, fs.createWriteStream(tmp));
-    } catch (e) { fs.rm(tmp, { force: true }, () => {}); throw e; }
-    db.prepare(`INSERT INTO procedures (id, title, status, stage, created) VALUES (?, ?, 'processing', 'Video received', ?)`).run(id, title || 'New procedure', now());
+    let source;
+    if (mime === 'application/json') { // a YouTube link instead of a file
+      const yt = youtubeId((await readJson(req)).youtube);
+      if (!yt) throw new HttpError(400, 'That is not a YouTube video link. Paste a link like https://www.youtube.com/watch?v=…');
+      source = { youtube: yt };
+    } else {
+      if (!mime.startsWith('video/')) throw new HttpError(400, 'Upload a video file');
+      let size = 0;
+      try {
+        await pipeline(req, async function* (src) { for await (const c of src) { size += c.length; if (size > MAX_VIDEO) throw new HttpError(413, 'Video is over 500 MB. Film a shorter clip.'); yield c; } }, fs.createWriteStream(tmp));
+      } catch (e) { fs.rm(tmp, { force: true }, () => {}); throw e; }
+      source = { path: tmp, mimeType: mime };
+    }
+    db.prepare(`INSERT INTO procedures (id, title, status, stage, created) VALUES (?, ?, 'processing', ?, ?)`).run(id, title || 'New procedure', source.youtube ? 'Link received' : 'Video received', now());
     const stage = db.prepare('UPDATE procedures SET stage = ? WHERE id = ?');
-    buildProcedure(tmp, mime, s => stage.run(s, id))
+    buildProcedure(source, s => stage.run(s, id))
       .then(p => db.prepare(`UPDATE procedures SET status = 'ready', stage = '', title = ?, data = ? WHERE id = ?`).run(title || p.title, JSON.stringify(p), id))
       .catch(e => { console.error('Procedure build failed:', e.message); db.prepare(`UPDATE procedures SET status = 'failed', stage = ? WHERE id = ?`).run(e.message.slice(0, 300), id); })
       .finally(() => fs.rm(tmp, { force: true }, () => {}));

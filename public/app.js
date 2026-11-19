@@ -74,8 +74,10 @@ function capture() {
   app.innerHTML = shell('Film a task', `${keyNotice()}
     <form class="card stack" id="f">
       <div><label for="title">Task name</label><input type="text" id="title" maxlength="120" placeholder="e.g. Crimping the 6-pin connector"></div>
-      <label class="drop"><input type="file" id="video" accept="video/*" capture="environment" required>
+      <label class="drop"><input type="file" id="video" accept="video/*" capture="environment">
         <strong id="picked">Record or choose a video</strong><span class="muted small">Do the task at normal speed and say what you are doing, in any language. Keep it under 5 minutes.</span></label>
+      <div><label for="yt">Or paste a YouTube link</label><input type="text" id="yt" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
+        <p class="muted small" style="margin-top:6px">The video must be public. Gemini watches it on YouTube, so step pictures are not added.</p></div>
       <button class="btn primary block">Build the procedure</button>
     </form>
     <div class="card stack" id="work" hidden><h2 id="stage">Uploading</h2><div class="bar"><i></i></div><p class="muted small">Keep this screen open. This usually takes a minute or two.</p></div>
@@ -84,13 +86,17 @@ function capture() {
       <a class="row" href="#/p/${p.id}"><div class="grow"><strong>${esc(p.title)}</strong><span class="muted small">${esc(p.status === 'ready' ? new Date(p.created).toLocaleDateString() : p.stage)}</span></div>${statusChip(p)}</a>`).join('')
       : '<p class="muted">None yet. Film the first one above.</p>'}</div>`);
 
-  $('#video').onchange = e => { const f = e.target.files[0]; if (f) $('#picked').textContent = `${f.name} (${(f.size / 1e6).toFixed(0)} MB)`; };
+  $('#video').onchange = e => { const f = e.target.files[0]; if (f) { $('#picked').textContent = `${f.name} (${(f.size / 1e6).toFixed(0)} MB)`; $('#yt').value = ''; } };
+  $('#yt').oninput = () => { if ($('#yt').value.trim() && $('#video').files[0]) { $('#video').value = ''; $('#picked').textContent = 'Record or choose a video'; } };
   $('#f').onsubmit = async e => {
     e.preventDefault();
-    const file = $('#video').files[0], stage = t => { $('#stage').textContent = t; }, bar = f => { $('#work .bar i').style.width = `${Math.round(f * 100)}%`; };
+    const file = $('#video').files[0], link = $('#yt').value.trim(), stage = t => { $('#stage').textContent = t; }, bar = f => { $('#work .bar i').style.width = `${Math.round(f * 100)}%`; };
+    if (!file && !link) { $('#err').hidden = false; $('#err').textContent = 'Choose a video or paste a YouTube link.'; return; }
     $('#f').hidden = true; $('#work').hidden = false; $('#err').hidden = true;
     try {
-      const { id } = await upload(`procedures?title=${encodeURIComponent($('#title').value)}`, file, f => { bar(f * 0.5); stage(`Uploading ${Math.round(f * 100)}%`); });
+      const path = `procedures?title=${encodeURIComponent($('#title').value)}`;
+      const { id } = link ? (stage('Sending the link to Gemini'), await api(path, { json: { youtube: link } }))
+        : await upload(path, file, f => { bar(f * 0.5); stage(`Uploading ${Math.round(f * 100)}%`); });
       bar(0.55);
       let p;
       while (alive) {
@@ -100,7 +106,7 @@ function capture() {
       }
       if (!alive) return;
       if (p.status === 'failed') throw new Error(p.stage);
-      await extractFrames(file, p, (i, n) => { stage(`Picking key frames ${i}/${n}`); bar(0.75 + 0.25 * i / n); });
+      if (file) await extractFrames(file, p, (i, n) => { stage(`Picking key frames ${i}/${n}`); bar(0.75 + 0.25 * i / n); });
       if (alive) location.hash = `#/p/${id}`;
     } catch (err) {
       if (!alive) return;
@@ -153,6 +159,7 @@ async function procedure(id) {
   } else {
     app.innerHTML = shell(p.title, `
       <div class="card stack"><div><label>Safety gear</label><div class="chips">${p.safety_gear.length ? p.safety_gear.map(g => `<span class="chip info">${esc(g)}</span>`).join('') : '<span class="muted">None listed</span>'}</div></div>
+        ${p.source ? `<p class="small muted">Written from <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">this YouTube video ↗</a></p>` : ''}
         <a class="btn primary block" href="#/train/${p.id}">Coach someone on this</a></div>
       <div class="card"><h2>${p.steps.length} steps</h2><ol class="steps">${p.steps.map((s, i) => `<li>
         ${p.frames[i] ? `<img class="shot" src="/frames/${p.id}/${i + 1}.jpg" alt="Step ${i + 1} key frame" loading="lazy">` : '<div class="shot none"></div>'}
