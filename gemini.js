@@ -1,5 +1,5 @@
 // Everything that talks to Gemini over plain request/response: procedure writing, translation, model listing.
-import { GoogleGenAI, Type, createUserContent, createPartFromUri } from '@google/genai';
+import { GoogleGenAI, Type, createUserContent, createPartFromUri, createPartFromBase64 } from '@google/genai';
 import { getSetting } from './db.js';
 
 export const LANGS = { en: 'English', hi: 'Hindi', ta: 'Tamil', mr: 'Marathi', te: 'Telugu', bn: 'Bengali' };
@@ -152,6 +152,33 @@ export async function buildProcedure(source, onStage, { models, ask } = {}) {
   } finally {
     if (f) g.files.delete({ name: f.name }).catch(() => {});
   }
+}
+
+// A second, independent look before a step counts. The live coach can talk itself into "done"; this asks a fast model
+// one strict question about the newest camera picture. Unrelated, blurry or doubtful pictures are a "no".
+// ponytail: judges a single picture; send the last few frames if one picture proves too little for some steps.
+const VERIFY_MODELS = (process.env.MODEL_VERIFY || 'gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(s => s.trim()).filter(Boolean);
+export async function verifyStep(step, jpegBase64) {
+  const prompt = `You check a factory trainee's work from one camera picture. The step just finished should be: "${step.instruction}". ` +
+    `When it is done right it looks like: "${step.what_it_looks_like || step.instruction}". ` +
+    'Judge the STATE of the work, not what the hands are doing at this moment: the trainee may already be starting the next step. ' +
+    'Answer done=true if the relevant part of the work is visible and is in the state this step produces, or in a later state that ' +
+    'could only exist after this step was done. Answer done=false if the work is visibly before this step, if the picture shows ' +
+    'something unrelated to this task, if the relevant part is hidden, too dark or blurry, or if you are not sure. ' +
+    'Give the reason in one short English sentence: what you see and, if not done, what needs to be visible.';
+  const g = ai();
+  for (const model of VERIFY_MODELS) {
+    try {
+      const res = await g.models.generateContent({
+        model, contents: createUserContent([createPartFromBase64(jpegBase64, 'image/jpeg'), prompt]),
+        config: { responseMimeType: 'application/json', httpOptions: { timeout: 12000, apiVersion: 'v1beta' },
+          responseSchema: { type: Type.OBJECT, properties: { done: { type: Type.BOOLEAN }, reason: { type: Type.STRING } }, required: ['done', 'reason'] } },
+      });
+      const v = JSON.parse(res.text);
+      return { done: v.done === true, reason: String(v.reason || '').slice(0, 240), model };
+    } catch (e) { console.warn(`step check with ${model} failed (${e.status || e.message})`); }
+  }
+  return { done: false, busy: true, reason: 'the picture could not be checked right now' };
 }
 
 // Returns the worker-facing text of a procedure in another language, in the same shape and order.

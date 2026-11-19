@@ -1,12 +1,13 @@
 // The live coach: bridges one phone (WebSocket) to one Gemini Live session and turns the model's function calls into logged data.
 import { Modality, Type } from '@google/genai';
-import { ai, liveModel, LANGS } from './gemini.js';
+import { ai, liveModel, LANGS, verifyStep } from './gemini.js';
 import { db, getProcedure, logEvent, now } from './db.js';
 
 const stepNo = { type: Type.INTEGER, description: 'Step number, starting at 1' };
 const tools = [{ functionDeclarations: [
-  { name: 'next_step', description: 'Call once you have SEEN on camera that the trainee finished the current step correctly.',
-    parameters: { type: Type.OBJECT, properties: { step_number: stepNo }, required: ['step_number'] } },
+  { name: 'next_step', description: 'Call once you have SEEN on camera that the trainee finished the current step correctly. A second checker then looks at the same picture; the step only counts if the result says Confirmed.',
+    parameters: { type: Type.OBJECT, properties: { step_number: stepNo,
+      seen: { type: Type.STRING, description: 'What you see in the newest camera picture that proves this step is done right' } }, required: ['step_number', 'seen'] } },
   { name: 'flag_error', description: 'Call whenever the trainee skips a step, works out of order, does a step wrong, lacks safety gear, or you cannot see the work.',
     parameters: { type: Type.OBJECT, properties: { step_number: stepNo,
       kind: { type: Type.STRING, enum: ['skipped', 'wrong_order', 'incorrect', 'safety_gear', 'cannot_see'] },
@@ -28,6 +29,8 @@ export function applyToolCall(state, name, args = {}) {
     return { event: { kind: 'step', step: n }, client: done ? { type: 'complete', cur: n } : { type: 'step', cur: n },
       result: done ? 'All steps are confirmed. Congratulate the trainee, tell them a supervisor will sign off, and say goodbye.' : `Confirmed. Now coach step ${n + 1}.` };
   }
+  if (name === 'flag_error' && args.kind === 'cannot_see') // the camera's fault, not the trainee's: logged, but never counted as a mistake
+    return { event: { kind: 'note', step: n, detail: `cannot_see: ${args.detail || ''}` }, result: `Noted. Ask the trainee to show the work, then check step ${on} again.` };
   if (name === 'flag_error') {
     return { event: { kind: 'error', step: n, detail: `${args.kind}: ${args.detail || ''}` }, client: { type: 'error', step: n, kind: args.kind, detail: args.detail || '' },
       result: `Logged. Stay on step ${on} until you see it done right.` };
@@ -49,11 +52,14 @@ STEPS: ${JSON.stringify(steps)}
 HOW TO COACH
 - ${cur ? `The trainee has already finished steps 1 to ${cur}. Carry on from step ${cur + 1}.` : 'Greet the trainee in one sentence, check on camera that they wear the safety gear, then begin step 1.'}
 - Say what to do for the current step, then watch. Do not talk while they work unless something is wrong or they ask.
-- Compare what you see with "done_right_looks_like". Only when you SEE the step done right, say so briefly and call next_step.
+- Compare what you see with "done_right_looks_like". Only when the newest picture clearly shows the step done right on the real work, call next_step and say what you see.
+- A second checker looks at the same picture. Wait for next_step to answer "Confirmed" before you praise the step or give the next one. If it answers "Not confirmed", the step is NOT done: kindly tell the trainee what you need to see, then check again.
+- If the picture shows something unrelated to the task, the step is not done. Never confirm a step from what the trainee says alone.
 - If they skip a step, work out of order, do it wrong or lack safety gear: stop them at once, explain kindly what to fix, and call flag_error.
 - If you cannot see the work clearly, ask them to move it in front of the camera and call flag_error with kind cannot_see. Never guess.
 - Give a step's safety warning before they start that step.
 - Answer their questions about the task in a sentence or two. If they ask about a step, you may call show_card.
+- Everything you say is spoken aloud to the trainee, so never say stage directions, notes in brackets, or symbols like "---".
 - Messages marked [camera check] come from the app, not the trainee. Never mention them. If there is nothing new to say, stay completely silent.
 - You do not certify anyone. When all steps are done, congratulate them and say a supervisor will sign off.`;
 }
@@ -64,6 +70,7 @@ export function handleCoach(ws, runId) {
   if (!p || p.status !== 'ready' || run.ended) return ws.close(4004, 'Unknown or finished run');
 
   const state = { cur: run.cur, total: p.steps.length };
+  let lastFrame = '', lastFrameAt = 0, lastCheckAt = 0; // newest camera picture, for the second check
   let session, handle, generation = 0, closed = false, fails = 0, greeted = false, quietSince = Date.now(), speaking = false;
 
   // A Live model only answers when it hears speech; it will not react to the camera alone. So when nobody has
@@ -72,7 +79,7 @@ export function handleCoach(ws, runId) {
   const nudge = setInterval(() => {
     if (!session || speaking || state.cur >= state.total || Date.now() - quietSince < NUDGE_MS) return;
     quietSince = Date.now();
-    session.sendRealtimeInput({ text: `[camera check, not the trainee speaking] Look at the newest camera pictures. If step ${state.cur + 1} is now done right, call next_step and give the next instruction. ` +
+    session.sendRealtimeInput({ text: `[camera check, not the trainee speaking] Look at the newest camera picture. Only if it clearly shows step ${state.cur + 1} finished on the real work, call next_step. ` +
       'If you see a mistake or missing safety gear, call flag_error and correct it. If the trainee is still working, or nothing has changed, say nothing at all.' });
   }, 1000);
   const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
@@ -87,19 +94,39 @@ export function handleCoach(ws, runId) {
     if (sc?.inputTranscription?.text) quietSince = Date.now();
     for (const part of sc?.modelTurn?.parts ?? []) if (part.inlineData?.data && ws.readyState === 1) ws.send(Buffer.from(part.inlineData.data, 'base64'));
     if (sc?.interrupted) send({ type: 'interrupted' });
-    if (sc?.outputTranscription?.text) send({ type: 'caption', text: sc.outputTranscription.text });
+    // The model sometimes transcribes silence as "<no speech>{pause}" or writes "---"; trainees should never see those.
+    const said = sc?.outputTranscription?.text?.replace(/<[^>]*>|\{[^}]*\}|-{3,}/g, '');
+    if (said?.trim()) send({ type: 'caption', text: said });
     if (sc?.inputTranscription?.text) send({ type: 'heard', text: sc.inputTranscription.text });
     if (sc?.turnComplete) send({ type: 'turn' });
-    if (m.toolCall?.functionCalls?.length) {
-      const functionResponses = m.toolCall.functionCalls.map(fc => {
-        const r = applyToolCall(state, fc.name, fc.args);
-        if (r.event) logEvent(runId, r.event.kind, r.event.step, r.event.detail);
-        if (r.event?.kind === 'step') db.prepare('UPDATE runs SET cur = ?, completed = ? WHERE id = ?').run(state.cur, +(state.cur === state.total), runId);
-        if (r.client) send(r.client);
-        return { id: fc.id, name: fc.name, response: { result: r.result } };
-      });
-      session?.sendToolResponse({ functionResponses });
+    if (m.toolCall?.functionCalls?.length) handleCalls(m.toolCall.functionCalls).catch(e => console.error('Tool call failed:', e.message));
+  }
+
+  // Before a step counts, a second model must agree the newest camera picture shows it done (see verifyStep).
+  async function checkStep(i) {
+    if (!lastFrame || Date.now() - lastFrameAt > 5000)
+      return 'Not confirmed: there is no recent camera picture. Ask the trainee to hold the work in front of the camera.';
+    if (Date.now() - lastCheckAt < 3000) return 'Not confirmed yet: a check just ran. Wait a moment, then look again.';
+    lastCheckAt = Date.now();
+    const v = await verifyStep(p.steps[i], lastFrame);
+    console.log(`run ${runId.slice(0, 8)} step ${i + 1} check by ${v.model || 'none'}: ${v.done ? 'yes' : 'no'}, ${v.reason}`);
+    if (v.done) return '';
+    return v.busy ? 'Not confirmed: the picture could not be double-checked just now. Ask the trainee to keep the finished work steady in front of the camera, then check again.'
+      : `Not confirmed. The second check of the camera picture says: ${v.reason} Do not tell the trainee this step is done. Kindly say what you need to see, then check again.`;
+  }
+
+  async function handleCalls(calls) {
+    const functionResponses = [];
+    for (const fc of calls) {
+      const isNext = fc.name === 'next_step' && Number(fc.args?.step_number) === state.cur + 1;
+      const refused = isNext ? await checkStep(state.cur) : '';
+      const r = refused ? { result: refused } : applyToolCall(state, fc.name, fc.args);
+      if (r.event) logEvent(runId, r.event.kind, r.event.step, r.event.detail);
+      if (r.event?.kind === 'step') db.prepare('UPDATE runs SET cur = ?, completed = ? WHERE id = ?').run(state.cur, +(state.cur === state.total), runId);
+      if (r.client) send(r.client);
+      functionResponses.push({ id: fc.id, name: fc.name, response: { result: r.result } });
     }
+    if (!closed) session?.sendToolResponse({ functionResponses });
   }
 
   async function connect() {
@@ -147,7 +174,10 @@ export function handleCoach(ws, runId) {
     try {
       if (isBinary) return session.sendRealtimeInput({ audio: { data: data.toString('base64'), mimeType: 'audio/pcm;rate=16000' } });
       const msg = JSON.parse(data.toString());
-      if (msg.type === 'frame' && typeof msg.data === 'string') session.sendRealtimeInput({ video: { data: msg.data, mimeType: 'image/jpeg' } });
+      if (msg.type === 'frame' && typeof msg.data === 'string') {
+        lastFrame = msg.data; lastFrameAt = Date.now();
+        session.sendRealtimeInput({ video: { data: msg.data, mimeType: 'image/jpeg' } });
+      }
     } catch (e) { console.error('Coach relay error:', e.message); }
   });
 

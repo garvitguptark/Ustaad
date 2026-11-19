@@ -15,6 +15,8 @@ assert.equal(applyToolCall(s, 'next_step', { step_number: 1 }).client.type, 'ste
 assert.equal(applyToolCall(s, 'next_step', { step_number: 1 }).event, undefined);        // repeat is ignored
 assert.equal(applyToolCall(s, 'flag_error', { step_number: 2, kind: 'incorrect', detail: 'loose' }).event.kind, 'error');
 assert.equal(s.cur, 1);                                                                   // an error never advances
+const cs = applyToolCall(s, 'flag_error', { step_number: 2, kind: 'cannot_see', detail: 'dark' });
+assert.equal(cs.event.kind, 'note'); assert.equal(cs.client, undefined);                  // camera trouble is not a trainee mistake
 assert.match(applyToolCall(s, 'next_step', { step_number: 9 }).result, /Invalid/);
 assert.match(applyToolCall(s, 'next_step', {}).result, /Invalid/);
 applyToolCall(s, 'next_step', { step_number: 2 });
