@@ -4,3 +4,5 @@ data/
 node_modules/
 .git/
 .gitignore
+ustaad-service.yaml
+cloudrun-env*.yaml
