@@ -15,24 +15,16 @@ const clean = e => { try { return new Error(JSON.parse(e.message).error.message)
 // Models are sometimes overloaded (429/503), hang (504) or are closed to new projects (404). Try the chosen one,
 // then each backup in turn. MODEL_FALLBACK in .env takes a comma-separated list to change the order.
 const FALLBACKS = (process.env.MODEL_FALLBACK || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash,gemini-2.5-flash').split(',').map(s => s.trim()).filter(Boolean);
-// When Google is overloaded a model often answers on the second or third try, so go round the whole list up to ROUNDS times.
-// ponytail: fixed rounds and pause; tune ROUNDS/PAUSE_MS if overloads get longer.
-const ROUNDS = 4, PAUSE_MS = 15000;
-async function generate(g, req, onStage = () => {}) {
-  const models = [...new Set([req.model, ...FALLBACKS])], gone = new Set();
-  for (let round = 1; round <= ROUNDS; round++) {
-    for (const model of models) {
-      if (gone.has(model)) continue;
-      try { return await g.models.generateContent({ ...req, model, config: { ...req.config, httpOptions: { timeout: 90000, apiVersion: 'v1beta' } } }); }
-      catch (e) {
-        if (![404, 429, 503, 504].includes(e.status)) throw clean(e);
-        if (e.status === 404) gone.add(model); // closed to this project: never retry it
-        console.warn(`${model} unavailable (${e.status}), round ${round}/${ROUNDS}`);
-      }
+// One pass only: someone is waiting on the other end, and for long waits the person picks models themselves (generateAsking).
+async function generate(g, req, timeout = 90000) {
+  for (const model of new Set([req.model, ...FALLBACKS])) {
+    try { return await g.models.generateContent({ ...req, model, config: { ...req.config, httpOptions: { timeout, apiVersion: 'v1beta' } } }); }
+    catch (e) {
+      if (![404, 429, 503, 504].includes(e.status)) throw clean(e);
+      console.warn(`${model} unavailable (${e.status})`);
     }
-    if (round < ROUNDS) { onStage(`Gemini is busy, retrying (${round + 1}/${ROUNDS})`); await new Promise(r => setTimeout(r, PAUSE_MS)); }
   }
-  throw Object.assign(new Error('Gemini is busy right now: every model was overloaded or too slow, even after retrying. Wait a few minutes and try again.'), { busy: true });
+  throw Object.assign(new Error('Gemini is busy right now: every model was overloaded or too slow. Wait a few minutes and try again.'), { busy: true });
 }
 
 // The person picked the models, best first. Try them in that order, and when one fails ask them before moving on.
@@ -139,7 +131,7 @@ export async function buildProcedure(source, onStage, { models, ask } = {}) {
       config: { responseMimeType: 'application/json', responseSchema: procedureSchema },
     };
     const { res, model } = models?.length && ask ? await generateAsking(g, req, models, ask, onStage)
-      : { res: await generate(g, { ...req, model: sopModel() }, onStage), model: '' };
+      : { res: await generate(g, { ...req, model: sopModel() }), model: '' };
     const p = JSON.parse(res.text);
     if (!p.steps?.length) throw new Error('Gemini found no steps in this video.');
     if (source.youtube) p.source = `https://www.youtube.com/watch?v=${source.youtube}`;
@@ -193,7 +185,7 @@ export async function translateProcedure(p, lang) {
       title: str, safety_gear: { type: Type.ARRAY, items: str },
       steps: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { instruction: str, quality_check: str, safety_warning: str }, required: ['instruction'] } },
     }, required: ['title', 'steps'] } },
-  });
+  }, 30000); // short text, and a trainee is waiting: if this fails, the cards stay in English
   const t = JSON.parse(res.text);
   if (t.steps?.length !== p.steps.length) throw new Error('Translation came back with a different number of steps.');
   return t;

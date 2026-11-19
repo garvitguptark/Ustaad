@@ -274,7 +274,6 @@ html:not(.js) .pause { display: none; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; background: var(--line); color: var(--ink); }
 .chip.good { background: var(--good-soft); color: var(--good-text); }
 .chip.wait { background: var(--wait-soft); color: var(--wait-text); }
-.chip.info { background: var(--accent-soft); color: var(--accent-text); }
 .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .qa { display: grid; gap: 10px; margin: 18px 0; }
 .qa p { max-width: 88%; padding: 10px 14px; border-radius: 14px; font-size: 16px; line-height: 1.4; }
