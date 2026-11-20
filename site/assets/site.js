@@ -4,7 +4,7 @@ document.documentElement.classList.add('js');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 document.addEventListener('DOMContentLoaded', () => {
-  for (const f of [stickyHead, menu, reveals, pauses, heroCoachCard, interactiveFlow, archTracer, stationExplorer, pricingCalc, pilotForm]) {
+  for (const f of [stickyHead, menu, reveals, pauses, offscreenPause, heroCoachCard, interactiveFlow, archTracer, stationExplorer, pricingCalc, pilotForm]) {
     try { f(); } catch (e) { console.error(e); }
   }
 });
@@ -70,6 +70,15 @@ function pauses() {
       document.querySelector(b.dataset.pause)?.classList.toggle('user-paused', on);
     });
   }
+}
+
+// ---------- stop looping animations in sections nobody can see (the hero handles its own) ----------
+function offscreenPause() {
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) e.target.classList.toggle('off', !e.isIntersecting);
+  });
+  document.querySelectorAll('main section:not(.hero-stage)').forEach(s => io.observe(s));
 }
 
 // ---------- optional Web Audio earcons & speech ----------
