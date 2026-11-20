@@ -9,37 +9,40 @@
 <meta property="og:site_name" content="Ustaad">
 <meta property="og:title" content="Ustaad pricing: start with one line">
 <meta property="og:description" content="A pilot on one line or your training room, then ₹249 per active worker per month. Custom pricing for groups of plants.">
-<meta name="theme-color" content="#E4570B">
+<meta name="theme-color" content="#E5D2BD">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script src="/assets/site.js?v=2"></script>
+<script src="/assets/site.js?v=8"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
-<link rel="stylesheet" href="/assets/site.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=8">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="stripe" aria-hidden="true"></div>
+
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico" aria-hidden="true"></span><span class="sr">Menu</span></button>
-    <nav id="site-nav" class="nav" aria-label="Main">
+    <nav id="site-nav" class="nav-links" aria-label="Main">
       <a href="/how-it-works">How it works</a>
       <a href="/pricing" aria-current="page">Pricing</a>
       <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
-      <a class="btn primary" href="/pilot">Request a pilot</a>
+      <a class="btn ink mobile-cta" href="/pilot">Request a pilot</a>
     </nav>
+    <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span lang="hi">उस्ताद</span></a>
+    <div class="head-cta">
+      <a class="btn ink" href="/pilot">Request a pilot</a>
+    </div>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico" aria-hidden="true"></span><span class="sr">Menu</span></button>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
 
-<section class="page-head dark pull-under" aria-labelledby="page-title">
+<section class="page-head pull-under" aria-labelledby="page-title">
   <div class="wrap">
-    <h1 id="page-title" class="rise" style="--d:1">Priced per active worker. Start with one line.</h1>
-    <p class="lede rise" style="--d:2">Run a pilot on one line or your training room first. After that, a plant pays per active worker, per month, with the whole coach and certify flow included.</p>
+    <h1 id="page-title" class="rise">Priced per active worker. <em>Start with one line.</em></h1>
+    <p class="lede rise" style="--d:1">Run a pilot on one line or your training room first. After that, a plant pays per active worker, per month, with the whole coach and certify flow included.</p>
   </div>
 </section>
 
@@ -55,7 +58,7 @@
           <li>About 30 days</li>
           <li>We capture your first procedures with you</li>
         </ul>
-        <a class="btn primary" href="/pilot">Request a pilot</a>
+        <a class="btn ink" href="/pilot">Request a pilot</a>
       </li>
       <li class="tier feat reveal" style="--d:1">
         <div class="tier-top"><h2 class="tier-name">Plant</h2><span class="badge">After your pilot</span></div>
@@ -81,7 +84,7 @@
           <li>Multiple plants</li>
           <li>Priced for your group</li>
         </ul>
-        <a class="btn primary" href="/pilot">Talk to us</a>
+        <a class="btn ink" href="/pilot">Talk to us</a>
       </li>
     </ul>
 
@@ -97,6 +100,26 @@
     <div class="why-pw reveal">
       <h3>Why it gets cheaper per worker</h3>
       <p>Most coaching happens in a worker’s first weeks at a station. That is where the heavy use is, so once onboarding is done, your cost per worker drops.</p>
+    </div>
+
+    <div class="calc-card reveal" aria-labelledby="calc-title">
+      <div>
+        <p class="mono-label">Plant estimator</p>
+        <h3 id="calc-title">Estimate your monthly plant cost after the pilot</h3>
+        <p class="muted" style="margin-top:6px">Move the slider for the number of active workers coached in a month. Only workers coached that month are counted.</p>
+        <div class="calc-slider-wrap">
+          <div class="calc-slider-top">
+            <label for="calc-workers">Active workers coached this month</label>
+            <b id="calc-count">40 active workers</b>
+          </div>
+          <input type="range" id="calc-workers" class="calc-range" min="10" max="300" step="5" value="40">
+        </div>
+      </div>
+      <div class="calc-out" aria-live="polite">
+        <p class="mono-label">Estimated monthly total (₹249 / active worker)</p>
+        <p class="calc-total" id="calc-total">₹9,960<span>/ month</span></p>
+        <p>₹249 per worker is about 1.7% of an average ₹15,000 monthly factory wage (Source: Business Today). Includes all 6 languages, skill matrix, station QR &amp; light, CSV audit export and robot JSON export.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -139,13 +162,15 @@
   </div>
 </section>
 
-<section class="cta-band dark" aria-labelledby="cta-title">
+<section class="cta-wrap" aria-labelledby="cta-title">
   <div class="wrap">
-    <h2 id="cta-title" class="reveal">Start with one line.</h2>
-    <p class="reveal" style="--d:1">Tell us about your plant and the tasks you re-train most often. We’ll plan a pilot around them.</p>
-    <div class="cta-row reveal" style="--d:2">
-      <a class="btn primary" href="/pilot">Request a pilot</a>
-      <a class="btn ghost" href="/how-it-works">How it works <span class="arr" aria-hidden="true">→</span></a>
+    <div class="cta-card reveal">
+      <h2 id="cta-title">Start with one line.</h2>
+      <p>Tell us about your plant and the tasks you re-train most often. We’ll plan a pilot around them.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="/pilot">Request a pilot</a>
+        <a class="btn ghost" href="/how-it-works">How it works <span class="arr" aria-hidden="true">→</span></a>
+      </div>
     </div>
   </div>
 </section>
@@ -155,7 +180,7 @@
 <footer class="site-foot">
   <div class="wrap foot-grid">
     <div>
-      <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
+      <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span lang="hi">उस्ताद</span></a>
       <p>A live AI coach for factory workers, in their own language, on an ordinary phone.</p>
     </div>
     <nav class="foot-nav" aria-label="Footer">

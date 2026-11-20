@@ -1,15 +1,22 @@
 // Ustaad marketing site. Plain JS, no dependencies.
-// Loaded as a blocking script in <head> so this first line runs before the body paints (no flash).
-// Fail-open: html.js is set only by this file, so if it 404s or fails to parse, nothing is ever hidden
-// or collapsed. Scroll reveals go further: they hide an element only in the same step that observes it.
+// Loaded as a blocking script in <head> so html.js is set before first paint (fail-open).
 document.documentElement.classList.add('js');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 document.addEventListener('DOMContentLoaded', () => {
-  for (const f of [menu, reveals, pauses, demo, pilotForm]) {
+  for (const f of [stickyHead, menu, reveals, pauses, heroCoachCard, interactiveFlow, archTracer, stationExplorer, pricingCalc, pilotForm]) {
     try { f(); } catch (e) { console.error(e); }
   }
 });
+
+// ---------- subtle header elevation on scroll ----------
+function stickyHead() {
+  const head = document.querySelector('.site-head');
+  if (!head) return;
+  const sync = () => head.classList.toggle('scrolled', scrollY > 18);
+  addEventListener('scroll', sync, { passive: true });
+  sync();
+}
 
 // ---------- mobile menu: disclosure button, Esc closes, focus moves in and back ----------
 function menu() {
@@ -17,7 +24,7 @@ function menu() {
   if (!btn || !nav) return;
   const isOpen = () => btn.getAttribute('aria-expanded') === 'true';
   const set = open => { btn.setAttribute('aria-expanded', String(open)); nav.classList.toggle('open', open); };
-  btn.addEventListener('click', () => { set(!isOpen()); if (isOpen()) nav.querySelector('a').focus(); });
+  btn.addEventListener('click', () => { set(!isOpen()); if (isOpen()) nav.querySelector('a')?.focus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) { set(false); btn.focus(); } });
   document.addEventListener('click', e => { if (isOpen() && !nav.contains(e.target) && !btn.contains(e.target)) set(false); });
   nav.addEventListener('focusout', e => { if (isOpen() && e.relatedTarget && !nav.contains(e.relatedTarget) && e.relatedTarget !== btn) set(false); });
@@ -36,15 +43,15 @@ function reveals() {
     }
   }, { rootMargin: '0px 0px -8% 0px' });
   for (const el of document.querySelectorAll('.reveal')) {
-    if (el.getBoundingClientRect().top < innerHeight) continue; // already on screen: leave it alone
+    if (el.getBoundingClientRect().top < innerHeight) continue;
     el.classList.add('pre');
     el.querySelectorAll('[data-count]').forEach(n => { n.textContent = '0'; });
     io.observe(el);
   }
 }
 function countUp(n) {
-  const to = Number(n.dataset.count), t0 = performance.now(), dur = 1300;
-  const dp = (n.dataset.count.split('.')[1] || '').length; // "58.9" keeps one decimal; 15000 prints as 15,000
+  const to = Number(n.dataset.count), t0 = performance.now(), dur = 1200;
+  const dp = (n.dataset.count.split('.')[1] || '').length;
   const fmt = { minimumFractionDigits: dp, maximumFractionDigits: dp };
   const tick = t => {
     const p = Math.min(1, (t - t0) / dur);
@@ -54,7 +61,7 @@ function countUp(n) {
   requestAnimationFrame(tick);
 }
 
-// ---------- pause buttons (WCAG 2.2.2: anything moving for more than 5 s can be paused) ----------
+// ---------- pause buttons (WCAG 2.2.2) ----------
 function pauses() {
   for (const b of document.querySelectorAll('[data-pause]')) {
     b.addEventListener('click', () => {
@@ -65,10 +72,51 @@ function pauses() {
   }
 }
 
-// ---------- hero: looping coach demo ----------
-// Each beat: [event, what the coach says]. 'ok' confirms the current step, 'bad' is a correction.
-const DEMO = [
-  { lang: 'hi', step: 'चरण', done: 'शाबाश!', doneMsg: 'सभी चरण पूरे हुए। सुपरवाइज़र पुष्टि करेंगे।',
+// ---------- optional Web Audio earcons & speech ----------
+let audioCtx = null;
+function playDemoChime(kind) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    if (kind === 'ok') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.setValueAtTime(880, now + 0.09);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.28);
+    } else if (kind === 'bad') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.setValueAtTime(175, now + 0.11);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.32);
+    }
+  } catch {}
+}
+
+function speakDemoVoice(text, langCode) {
+  try {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const map = { hi: 'hi-IN', ta: 'ta-IN', en: 'en-IN', mr: 'mr-IN', te: 'te-IN', bn: 'bn-IN' };
+    u.lang = map[langCode] || 'en-IN';
+    u.rate = 1.02;
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
+// ---------- hero: full-size interactive live station phone mockup ----------
+const HERO_DEMO = [
+  {
+    lang: 'hi', stepWord: 'चरण', done: 'शाबाश!', doneMsg: 'सभी चरण पूरे हुए। सुपरवाइज़र पुष्टि करेंगे।',
+    faultStep: 0, faultReason: 'Safety glasses not on',
     steps: [
       ['ESD पट्टा और सुरक्षा चश्मा पहनिए', 'पट्टे की क्लिप मैट से जोड़िए'],
       ['तार का 5 mm इंसुलेशन छीलिए', 'ब्लेड से उंगलियाँ बचाइए'],
@@ -84,8 +132,11 @@ const DEMO = [
       ['ok', 'अब हैंडल दबाते रहिए, जब तक क्रिम्पर खुद न खुले।'],
       ['ok', 'ठीक है। अब तार को हल्का खींचकर जाँचिए।'],
       ['ok', 'शाबाश! क्रिम्प पक्का है।'],
-    ] },
-  { lang: 'ta', step: 'படி', done: 'அருமை!', doneMsg: 'எல்லா படிகளும் முடிந்தன. மேற்பார்வையாளர் உறுதி செய்வார்.',
+    ]
+  },
+  {
+    lang: 'ta', stepWord: 'படி', done: 'அருமை!', doneMsg: 'எல்லா படிகளும் முடிந்தன. மேற்பார்வையாளர் உறுதி செய்வார்.',
+    faultStep: 0, faultReason: 'Safety glasses not on',
     steps: [
       ['ESD பட்டையும் பாதுகாப்பு கண்ணாடியும் அணியுங்கள்', 'பட்டையை மேட்டுடன் இணையுங்கள்'],
       ['கம்பியில் 5 mm இன்சுலேஷனை உரியுங்கள்', 'பிளேடில் கவனமாக இருங்கள்'],
@@ -101,8 +152,11 @@ const DEMO = [
       ['ok', 'இப்போது கிரிம்பர் திறக்கும் வரை அழுத்துங்கள்.'],
       ['ok', 'நல்லது. கம்பியை மெதுவாக இழுத்துப் பாருங்கள்.'],
       ['ok', 'அருமை! கிரிம்ப் உறுதியாக இருக்கிறது.'],
-    ] },
-  { lang: 'en', step: 'Step', done: 'Well done!', doneMsg: 'All steps complete. Your supervisor will sign off.',
+    ]
+  },
+  {
+    lang: 'en', stepWord: 'Step', done: 'Well done!', doneMsg: 'All steps complete. Your supervisor will sign off.',
+    faultStep: 3, faultReason: 'Crimper released early',
     steps: [
       ['Put on your ESD strap and safety glasses', 'Clip the strap to the mat'],
       ['Strip 5 mm of insulation', 'Keep fingers clear of the blade'],
@@ -118,34 +172,75 @@ const DEMO = [
       ['bad', 'Stop — you let go early. Squeeze all the way until it releases.'],
       ['ok', 'That’s it. Now give the wire a gentle pull to test it.'],
       ['ok', 'Well done! The crimp is solid.'],
-    ] },
+    ]
+  }
 ];
 
-function demo() {
+function heroCoachCard() {
+  const stage = document.getElementById('hero-stage');
   const fig = document.getElementById('demo');
-  // Reduced motion, or no IntersectionObserver: the static frame written in the HTML stays as it is.
-  if (!fig || reduce || !('IntersectionObserver' in window)) return;
+  if (!stage || !fig) return;
   const scr = fig.querySelector('.screen'), q = s => scr.querySelector(s);
   const segs = scr.querySelectorAll('.segs i'), cap = q('.c-caption'), orb = q('.orb'), card = q('.c-card');
-  const over = q('.c-over'), errsEl = q('.c-errs'), countEl = q('.c-count'), chips = fig.querySelectorAll('.demo-langs i');
+  const over = q('.c-over'), errsEl = q('.c-errs'), countEl = q('.c-count');
+  const langBtns = fig.querySelectorAll('[data-demo-lang]');
+  const mistakeBtn = document.getElementById('demo-mistake');
+  const soundBtn = document.getElementById('demo-sound');
+  const hudOrb = document.getElementById('hud-orb'), hudLight = document.getElementById('hud-light'), hudCheck = document.getElementById('hud-check');
   const n = 5;
 
-  let onScreen = true;
-  const live = () => onScreen && !document.hidden && !fig.classList.contains('user-paused');
-  const sync = () => fig.classList.toggle('off', !live());
-  new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); }).observe(fig);
+  let onScreen = true, soundOn = false, activeIdx = 0, token = 0;
+  const live = () => onScreen && !document.hidden && !stage.classList.contains('user-paused');
+  const sync = () => stage.classList.toggle('off', !live());
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); }).observe(stage);
+  }
   document.addEventListener('visibilitychange', sync);
-  // ponytail: a 50 ms poll makes every wait pause-aware (off-screen, hidden tab, Pause button); fine for one loop per page.
-  const wait = ms => new Promise(done => {
-    const tick = () => { if (live()) ms -= 50; if (ms > 0) setTimeout(tick, 50); else done(); };
+
+  const wait = (ms, t) => new Promise(res => {
+    const tick = () => {
+      if (t !== token) return res(false);
+      if (live()) ms -= 50;
+      if (ms > 0) setTimeout(tick, 50); else res(true);
+    };
     setTimeout(tick, 50);
   });
 
+  const updateHud = (mode, stepNum, detail) => {
+    if (!hudOrb || !hudLight || !hudCheck) return;
+    if (mode === 'bad') {
+      hudOrb.className = 'hud-orb bad';
+      hudLight.className = 'hud-val bad';
+      hudLight.textContent = `Advisory hold · ${detail}`;
+      hudCheck.className = 'hud-val bad';
+      hudCheck.textContent = `Step ${stepNum} blocked ✗`;
+    } else if (mode === 'ok') {
+      hudOrb.className = 'hud-orb good';
+      hudLight.className = 'hud-val good';
+      hudLight.textContent = `Step ${stepNum} confirmed ✓`;
+      hudCheck.className = 'hud-val good';
+      hudCheck.textContent = 'Verified ✓';
+    } else if (mode === 'done') {
+      hudOrb.className = 'hud-orb good';
+      hudLight.className = 'hud-val good';
+      hudLight.textContent = 'All 5 steps confirmed';
+      hudCheck.className = 'hud-val good';
+      hudCheck.textContent = '5/5 pictures saved';
+    } else {
+      hudOrb.className = 'hud-orb';
+      hudLight.className = 'hud-val';
+      hudLight.textContent = `Step ${stepNum} of ${n} · In progress`;
+      hudCheck.className = 'hud-val';
+      hudCheck.textContent = 'Watching · 1 frame/s';
+    }
+  };
+
   const drawStep = (L, i) => {
     const [text, warn] = L.steps[i];
-    card.innerHTML = `<div class="ph">${i + 1}</div><div><span class="lbl">${L.step} ${i + 1}/${n}</span><p class="c-h">${text}</p>${warn ? `<p class="warn">⚠ ${warn}</p>` : ''}</div>`;
+    card.innerHTML = `<div class="ph">${i + 1}</div><div><span class="lbl">${L.stepWord} ${i + 1}/${n}</span><p class="c-h">${text}</p>${warn ? `<p class="warn">⚠ ${warn}</p>` : ''}</div>`;
     card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
   };
+
   const progress = (cur, errs) => {
     segs.forEach((s, k) => { s.className = k < cur ? 'done' : k === cur ? 'cur' : ''; });
     countEl.textContent = `${Math.min(cur + 1, n)}/${n}`;
@@ -153,38 +248,396 @@ function demo() {
     errsEl.textContent = `✗ ${errs}`;
     scr.dataset.step = String(cur);
   };
-  const flash = kind => { scr.classList.add(`flash-${kind}`); setTimeout(() => scr.classList.remove(`flash-${kind}`), 900); };
-  const speak = async text => {
-    orb.className = 'orb speaking';
-    const words = text.split(' ');
-    for (let k = 1; k <= words.length; k++) { cap.textContent = words.slice(0, k).join(' '); await wait(170); }
-    orb.className = 'orb listening';
+
+  const flash = kind => {
+    scr.classList.add(`flash-${kind}`);
+    setTimeout(() => scr.classList.remove(`flash-${kind}`), 900);
   };
 
-  (async () => {
-    await wait(1200); // let the phone's entrance finish on the static frame first
-    for (let k = 0; ; k = (k + 1) % DEMO.length) {
-      const L = DEMO[k];
-      scr.lang = L.lang;
-      chips.forEach((c, j) => c.classList.toggle('on', j === k));
-      let cur = 0, errs = 0;
-      cap.textContent = '';
-      drawStep(L, 0); progress(0, 0);
-      over.classList.remove('show');
-      await wait(500);
-      for (const [ev, say] of L.beats) {
-        if (ev === 'bad') { errs++; flash('bad'); }
-        if (ev === 'ok') { flash('good'); cur++; if (cur < n) drawStep(L, cur); }
-        progress(cur, errs);
-        await speak(say);
-        await wait(1500);
+  const speak = async (text, lang, t) => {
+    orb.className = 'orb speaking';
+    if (soundOn) speakDemoVoice(text, lang);
+    if (reduce) { cap.textContent = text; orb.className = 'orb listening'; return true; }
+    const words = text.split(' ');
+    for (let i = 1; i <= words.length; i++) {
+      if (t !== token) return false;
+      cap.textContent = words.slice(0, i).join(' ');
+      if (!(await wait(165, t))) return false;
+    }
+    orb.className = 'orb listening';
+    return true;
+  };
+
+  const highlightLang = idx => {
+    langBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === idx)));
+  };
+
+  langBtns.forEach((b, idx) => {
+    b.addEventListener('click', () => {
+      activeIdx = idx;
+      token++;
+      run(activeIdx, false);
+    });
+  });
+
+  if (mistakeBtn) {
+    mistakeBtn.addEventListener('click', () => {
+      token++;
+      run(activeIdx, true);
+    });
+  }
+
+  if (soundBtn) {
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.setAttribute('aria-pressed', String(soundOn));
+      soundBtn.textContent = soundOn ? '🔊 Voice on' : '🔈 Voice';
+      if (soundOn) {
+        playDemoChime('ok');
+        if (cap.textContent) speakDemoVoice(cap.textContent, HERO_DEMO[activeIdx].lang);
+      } else {
+        window.speechSynthesis?.cancel();
       }
+    });
+  }
+
+  async function run(startIdx = 0, jumpFault = false) {
+    const t = token;
+    for (let off = 0; ; off++) {
+      const k = (startIdx + off) % HERO_DEMO.length;
+      activeIdx = k;
+      const L = HERO_DEMO[k];
+      scr.lang = L.lang;
+      highlightLang(k);
+
+      let cur = jumpFault && off === 0 ? L.faultStep : 0;
+      let errs = 0;
+      cap.textContent = '';
+      drawStep(L, cur);
+      progress(cur, 0);
+      updateHud('watch', cur + 1);
+      over.classList.remove('show');
+      if (!jumpFault || off > 0) {
+        if (!(await wait(450, t))) return;
+      }
+
+      const startBeat = jumpFault && off === 0 ? L.beats.findIndex(b => b[0] === 'bad') : 0;
+      for (let b = Math.max(0, startBeat); b < L.beats.length; b++) {
+        if (t !== token) return;
+        const [ev, say] = L.beats[b];
+        if (ev === 'bad') {
+          errs++;
+          flash('bad');
+          if (soundOn) playDemoChime('bad');
+          updateHud('bad', cur + 1, L.faultReason);
+        } else if (ev === 'ok') {
+          flash('good');
+          if (soundOn) playDemoChime('ok');
+          const confirmed = cur + 1;
+          cur++;
+          updateHud('ok', confirmed);
+          if (cur < n) drawStep(L, cur);
+        } else {
+          updateHud('watch', cur + 1);
+        }
+        progress(cur, errs);
+        if (!(await speak(say, L.lang, t))) return;
+        if (!(await wait(1450, t))) return;
+      }
+      if (t !== token) return;
+      updateHud('done', n);
       q('.c-over-h').textContent = L.done;
       q('.c-over-p').textContent = L.doneMsg;
       over.classList.add('show');
-      await wait(3600);
+      if (reduce) return;
+      if (!(await wait(3400, t))) return;
     }
-  })();
+  }
+
+  if (!reduce) {
+    setTimeout(() => { if (token === 0) run(0, false); }, 1100);
+  }
+}
+
+// ---------- interactive 4-stage product cards (Capture, Coach, Certify, Improve) ----------
+const PROC_LANGS = {
+  en: {
+    title: 'Crimp 6-pin connector',
+    explained: 'Explained in हिन्दी · Translated to 6 languages',
+    steps: [
+      ['1. Wear ESD strap and safety glasses', 'Gear: ESD wrist strap, safety glasses', ''],
+      ['2. Strip 5 mm of insulation', 'Tool: wire stripper · Check: no cut strands', '⚠ Keep fingers clear of the blade'],
+      ['3. Seat the terminal in the crimper jaw', 'Tool: ratchet crimper · Check: terminal sits flat in the die', ''],
+    ]
+  },
+  hi: {
+    title: '6-पिन कनेक्टर क्रिम्प करना',
+    explained: 'हिन्दी में समझाया गया · 2–5 सेकंड में अनुवादित',
+    steps: [
+      ['1. ESD पट्टा और सुरक्षा चश्मा पहनिए', 'उपकरण: ESD कलाई पट्टा, सुरक्षा चश्मा', ''],
+      ['2. तार का 5 mm इंसुलेशन छीलिए', 'औज़ार: वायर स्ट्रिपर · जाँच: तांबे के तार न कटें', '⚠ ब्लेड से उंगलियाँ बचाइए'],
+      ['3. टर्मिनल को क्रिम्पर के जबड़े में रखिए', 'औज़ार: रैचेट क्रिम्पर · जाँच: टर्मिनल डाई में सीधा बैठे', ''],
+    ]
+  },
+  ta: {
+    title: '6-பின் கனெக்டர் கிரிம்பிங்',
+    explained: 'தமிழில் மொழிபெயர்க்கப்பட்டது · 2–5 விநாடிகள்',
+    steps: [
+      ['1. ESD பட்டையும் பாதுகாப்பு கண்ணாடியும் அணியுங்கள்', 'பாதுகாப்பு: ESD பட்டை, பாதுகாப்பு கண்ணாடி', ''],
+      ['2. கம்பியில் 5 mm இன்சுலேஷனை உரியுங்கள்', 'கருவி: வயர் ஸ்ட்ரிப்பர் · சரிபார்ப்பு: கம்பி இழைகள் வெட்டப்படக்கூடாது', '⚠ பிளேடில் இருந்து விரல்களை விலக்கி வையுங்கள்'],
+      ['3. டெர்மினலை கிரிம்பரில் சரியாக வையுங்கள்', 'கருவி: ராட்செட் கிரிம்பர் · சரிபார்ப்பு: டெர்மினல் நேராக பொருந்த வேண்டும்', ''],
+    ]
+  },
+  mr: {
+    title: '6-पिन कनेक्टर क्रिम्पिंग',
+    explained: 'मराठीत अनुवादित · 2–5 सेकंद',
+    steps: [
+      ['1. ESD पट्टा आणि सुरक्षा चष्मा घाला', 'साधने: ESD मनगट पट्टा, सुरक्षा चष्मा', ''],
+      ['2. वायरचे 5 mm इन्सुलेशन सोला', 'साधन: वायर स्ट्रिपर · तपासणी: तांब्याचे धागे तुटू नयेत', '⚠ ब्लेडपासून बोटे दूर ठेवा'],
+      ['3. टर्मिनल क्रिम्परच्या जबड्यात बसवा', 'साधन: रॅचेट क्रिम्पर · तपासणी: टर्मिनल डाईमध्ये सरळ बसले आहे', ''],
+    ]
+  },
+  te: {
+    title: '6-పిన్ కనెక్టర్ క్రింపింగ్',
+    explained: 'తెలుగులోకి అనువదించబడింది · 2–5 సెకన్లు',
+    steps: [
+      ['1. ESD స్ట్రాప్ మరియు సేఫ్టీ గ్లాసెస్ ధరించండి', 'పరికరాలు: ESD రిస్ట్ స్ట్రాప్, సేఫ్టీ గ్లాసెస్', ''],
+      ['2. వైర్ పైన 5 mm ఇన్సులేషన్ తొలగించండి', 'పరికరం: వైర్ స్ట్రిప్పర్ · తనిఖీ: రాగి తీగలు తెగకూడదు', '⚠ బ్లేడ్ నుండి వేళ్లను దూరంగా ఉంచండి'],
+      ['3. టెర్మినల్‌ను క్రింపర్ దవడలో ఉంచండి', 'పరికరం: రాచెట్ క్రింపర్ · తనిఖీ: టెర్మినల్ డైలో సరిగ్గా కూర్చోవాలి', ''],
+    ]
+  },
+  bn: {
+    title: '৬-পিন কানেক্টর ক্রিম্পিং',
+    explained: 'বাংলায় অনূদিত · ২–৫ সেকেন্ড',
+    steps: [
+      ['1. ESD স্ট্র্যাপ এবং সেফটি গ্লাস পরুন', 'সরঞ্জাম: ESD রিস্ট স্ট্র্যাপ, সেফটি গ্লাস', ''],
+      ['2. তারের 5 mm ইনসুলেশন ছাড়ান', 'যন্ত্র: ওয়্যার স্ট্রিপার · যাচাই: তামার খেই যেন না কাটে', '⚠ ব্লেড থেকে আঙুল দূরে রাখুন'],
+      ['3. টার্মিনালটি ক্রিম্পারের চোয়ালে বসান', 'যন্ত্র: র‍্যাচেট ক্রিম্পার · যাচাই: টার্মিনাল ডাইতে সমানভাবে বসেছে', ''],
+    ]
+  }
+};
+
+const COACH_SCENES = {
+  qa: {
+    step: '2/5', errs: '',
+    segs: ['done', 'cur', '', '', ''],
+    qaHtml: `
+      <p class="qa-q"><span class="qa-l">Trainee · voice</span><span lang="hi">कितना छीलना है?</span><small>“How much do I strip?”</small></p>
+      <p class="qa-a"><span class="qa-l">Ustaad · live answer</span><span lang="hi">5 mm, यानी चावल के एक दाने जितना।</span><small>“5 mm, about one grain of rice.”</small></p>`,
+    cardStep: '2', cardLbl: 'चरण 2/5', cardH: 'तार का 5 mm इंसुलेशन छीलिए', cardWarn: '⚠ ब्लेड से उंगलियाँ बचाइए'
+  },
+  gear: {
+    step: '1/5', errs: '✗ 1',
+    segs: ['cur', '', '', '', ''],
+    qaHtml: `
+      <p class="qa-a bad"><span class="qa-l">Ustaad · safety gear check</span><span lang="hi">रुकिए — सुरक्षा चश्मा अभी नहीं पहना है। काम शुरू करने से पहले चश्मा पहनिए।</span><small>“Stop — your safety glasses aren’t on yet. Put them on before starting.”</small></p>`,
+    cardStep: '1', cardLbl: 'चरण 1/5', cardH: 'ESD पट्टा और सुरक्षा चश्मा पहनिए', cardWarn: '⚠ पट्टे की क्लिप मैट से जोड़िए'
+  },
+  camera: {
+    step: '3/5', errs: '',
+    segs: ['done', 'done', 'cur', '', ''],
+    qaHtml: `
+      <p class="qa-a"><span class="qa-l">Ustaad · cannot_see guard</span><span lang="hi">टर्मिनल साफ़ नहीं दिख रहा है। कृपया काम को कैमरे के सामने दिखाइए, मैं अंदाज़ा नहीं लगाता।</span><small>“I can’t see the terminal clearly. Please show it to the camera — I never guess.”</small></p>`,
+    cardStep: '3', cardLbl: 'चरण 3/5', cardH: 'टर्मिनल को क्रिम्पर के जबड़े में रखिए', cardWarn: ''
+  }
+};
+
+function interactiveFlow() {
+  document.querySelectorAll('[data-capture-card]').forEach(card => {
+    const titleEl = card.querySelector('[data-cap-title]');
+    const expEl = card.querySelector('[data-cap-exp]');
+    const listEl = card.querySelector('.mini-steps');
+    const btns = card.querySelectorAll('[data-proc-lang]');
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const l = btn.dataset.procLang, d = PROC_LANGS[l];
+        if (!d) return;
+        btns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        if (titleEl) titleEl.textContent = d.title;
+        if (expEl) expEl.textContent = d.explained;
+        if (listEl) {
+          const items = listEl.querySelectorAll('li');
+          d.steps.forEach(([bText, sText, eText], idx) => {
+            if (!items[idx]) return;
+            const b = items[idx].querySelector('b'), sm = items[idx].querySelector('small'), em = items[idx].querySelector('em');
+            if (b) b.textContent = bText;
+            if (sm) sm.textContent = sText;
+            if (em) { em.textContent = eText; em.hidden = !eText; }
+          });
+        }
+      });
+    });
+  });
+
+  document.querySelectorAll('[data-coach-card]').forEach(card => {
+    const btns = card.querySelectorAll('[data-coach-scene]');
+    const qaBox = card.querySelector('.qa');
+    const countEl = card.querySelector('.c-count');
+    const errsEl = card.querySelector('.c-errs');
+    const segEls = card.querySelectorAll('.segs i');
+    const cCard = card.querySelector('.c-card');
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sc = COACH_SCENES[btn.dataset.coachScene];
+        if (!sc) return;
+        btns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        if (qaBox) qaBox.innerHTML = sc.qaHtml;
+        if (countEl) countEl.textContent = sc.step;
+        if (errsEl) { errsEl.textContent = sc.errs; errsEl.hidden = !sc.errs; }
+        segEls.forEach((s, i) => { s.className = sc.segs[i] || ''; });
+        if (cCard) {
+          cCard.innerHTML = `<div class="ph">${sc.cardStep}</div><div><span class="lbl">${sc.cardLbl}</span><p class="c-h">${sc.cardH}</p>${sc.cardWarn ? `<p class="warn">${sc.cardWarn}</p>` : ''}</div>`;
+        }
+      });
+    });
+  });
+
+  document.querySelectorAll('[data-certify-card]').forEach(card => {
+    const signBtn = card.querySelector('[data-cert-sign]');
+    const arunChip = card.querySelector('[data-arun-chip]');
+    const awaitStat = card.querySelector('[data-await-count]');
+    if (signBtn && arunChip) {
+      signBtn.addEventListener('click', () => {
+        arunChip.className = 'chip good';
+        arunChip.textContent = 'Certified ✓';
+        signBtn.textContent = 'Signed by Supervisor ✓';
+        signBtn.classList.add('done');
+        if (awaitStat) awaitStat.textContent = '1';
+      });
+    }
+  });
+
+  document.querySelectorAll('[data-improve-card]').forEach(card => {
+    const approveBtn = card.querySelector('[data-reword-approve]');
+    const afterVal = card.querySelector('[data-after-val]');
+    const afterBar = card.querySelector('[data-after-bar]');
+    const chipEl = card.querySelector('[data-improve-chip]');
+    if (approveBtn) {
+      approveBtn.addEventListener('click', () => {
+        approveBtn.textContent = 'Approved · v3 live in 6 languages ✓';
+        approveBtn.classList.add('done');
+        if (chipEl) { chipEl.className = 'chip good'; chipEl.textContent = 'v3 active'; }
+        if (afterVal) afterVal.textContent = '0.1 (after v3)';
+        if (afterBar) afterBar.style.setProperty('--w', '10%');
+      });
+    }
+  });
+}
+
+// ---------- interactive system architecture packet tracer ----------
+const ARCH_TRACES = {
+  all: {
+    nodes: ['.n-phone', '.n-server', '.n-models', '.n-db'],
+    wires: ['.w-a', '.w-b', '.w-c'],
+    title: 'All system flows · End-to-end Google Cloud & Gemini architecture',
+    desc: 'Phones talk only to Cloud Run (asia-south1). The server holds the Gemini API key, enforces step order, calls Gemini 3.8 Live / 3.8 Flash / 3.5 Flash-Lite, and stores records in AlloyDB via Auth Proxy.'
+  },
+  capture: {
+    nodes: ['.n-phone', '.n-server', '.n-models', '.n-db'],
+    wires: ['.w-a', '.w-b', '.w-c'],
+    title: 'Trace 1 · Film once → Gemini 3.8 Flash writes SOP → 3.5 Flash-Lite translates',
+    desc: 'Senior operator uploads a video or picks a YouTube tutorial → Cloud Run streams to Gemini 3.8 Flash (steps, tools, checks, warnings, key timestamps) → 3.5 Flash-Lite translates into 6 languages in 2–5 s → saved in AlloyDB.'
+  },
+  coach: {
+    nodes: ['.n-phone', '.n-server', '.n-models', '.n-db'],
+    wires: ['.w-a', '.w-b', '.w-c'],
+    title: 'Trace 2 · Live coaching & 2-model camera verification gate',
+    desc: 'Phone streams 16 kHz PCM audio + 1 fps JPEG over WebSocket → Gemini 3.8 Live calls next_step → Layer 1 code verifies step order → Layer 2 Gemini 3.8 Flash independently verifies the camera picture → confirmed JPEG saved to AlloyDB.'
+  },
+  hold: {
+    nodes: ['.n-phone', '.n-server', '.n-models', '.n-db'],
+    wires: ['.w-a', '.w-b', '.w-c'],
+    title: 'Trace 3 · Mistake caught → Advisory hold & self-improving step rewording',
+    desc: 'Coach calls flag_error → Cloud Run logs the mistake in AlloyDB and streams an SSE advisory hold to the Station Light (/light.html) & PLC webhook → Gemini 3.5 Flash-Lite suggests clearer step wording from the error log in ≈1.3 s.'
+  }
+};
+
+function archTracer() {
+  document.querySelectorAll('#arch').forEach(arch => {
+    const btns = arch.querySelectorAll('[data-arch-trace]');
+    const readoutTitle = arch.querySelector('[data-arch-title]');
+    const readoutDesc = arch.querySelector('[data-arch-desc]');
+    if (!btns.length) return;
+
+    const applyTrace = key => {
+      const t = ARCH_TRACES[key] || ARCH_TRACES.all;
+      arch.dataset.trace = key;
+      btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.archTrace === key)));
+      arch.querySelectorAll('.node, .n-models, .wire').forEach(el => el.classList.remove('trace-on'));
+      if (key !== 'all') {
+        [...t.nodes, ...t.wires].forEach(sel => arch.querySelectorAll(sel).forEach(el => el.classList.add('trace-on')));
+      }
+      if (readoutTitle) readoutTitle.textContent = t.title;
+      if (readoutDesc) readoutDesc.textContent = t.desc;
+    };
+
+    btns.forEach(btn => btn.addEventListener('click', () => applyTrace(btn.dataset.archTrace)));
+  });
+}
+
+// ---------- interactive station workbench pins (1-6 directly on the photo) ----------
+const STATION_PARTS = {
+  '1': ['An ordinary Android phone with Chrome', 'Ustaad runs in the browser. Add it to the home screen and it opens like an app—no special hardware.'],
+  '2': ['A stand that points the camera at the work', 'Any bench stand or clamp that keeps the trainee’s hands and the part cleanly in view.'],
+  '3': ['No headset, no fixed camera', 'The coach watches through the phone camera, speaks through its speaker, and listens through its mic.'],
+  '4': ['A connection to your Ustaad server', 'The phone talks to your server, and your server talks to Gemini. The API key never touches the phone.'],
+  '5': ['A QR card on the workstation', 'Print it from the procedure page. Scanning opens that task ready to coach—no typing on a greasy screen.'],
+  '6': ['Optional: a station light', 'Open /light.html on a tablet or TV: amber in progress, green when confirmed, red on a mistake. Advice only—not a certified ISO 13849 safety device.']
+};
+
+function stationExplorer() {
+  document.querySelectorAll('[data-station-explorer]').forEach(root => {
+    const nodes = root.querySelectorAll('[data-station-node]');
+    const items = root.querySelectorAll('[data-station-item]');
+    const overlay = root.querySelector('.station-overlay');
+    const srNum = root.querySelector('[data-sr-num]');
+    const srTitle = root.querySelector('[data-sr-title]');
+    const srDesc = root.querySelector('[data-sr-desc]');
+    if (!nodes.length) return;
+
+    const activate = num => {
+      nodes.forEach(n => {
+        const on = n.dataset.stationNode === num;
+        n.classList.toggle('active', on);
+        n.setAttribute('aria-pressed', String(on));
+      });
+      items.forEach(it => it.classList.toggle('active', it.dataset.stationItem === num));
+      if (overlay) overlay.dataset.active = num;
+      const part = STATION_PARTS[num];
+      if (part) {
+        if (srNum) srNum.textContent = num;
+        if (srTitle) srTitle.textContent = part[0];
+        if (srDesc) srDesc.textContent = part[1];
+      }
+    };
+
+    nodes.forEach(n => {
+      n.addEventListener('click', () => activate(n.dataset.stationNode));
+      n.addEventListener('mouseenter', () => activate(n.dataset.stationNode));
+      n.addEventListener('focus', () => activate(n.dataset.stationNode));
+    });
+    items.forEach(it => {
+      it.addEventListener('click', () => activate(it.dataset.stationItem));
+      it.addEventListener('mouseenter', () => activate(it.dataset.stationItem));
+      it.addEventListener('focus', () => activate(it.dataset.stationItem));
+    });
+  });
+}
+
+// ---------- interactive plant pricing estimator ----------
+function pricingCalc() {
+  const slider = document.getElementById('calc-workers');
+  if (!slider) return;
+  const countEl = document.getElementById('calc-count');
+  const totalEl = document.getElementById('calc-total');
+  const update = () => {
+    const w = Number(slider.value) || 40;
+    const cost = w * 249;
+    if (countEl) countEl.textContent = `${w} active workers`;
+    if (totalEl) totalEl.innerHTML = `₹${cost.toLocaleString('en-IN')}<span>/ month</span>`;
+  };
+  slider.addEventListener('input', update);
+  update();
 }
 
 // ---------- request a pilot ----------
@@ -195,7 +648,6 @@ function pilotForm() {
   form.addEventListener('invalid', () => { msg.textContent = 'Please fill in the highlighted fields.'; }, true);
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    // Keys are exactly the input names: name, email, phone, company, role, city, workers, industry, message, website
     const fields = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]));
     msg.textContent = '';
     btn.disabled = true;

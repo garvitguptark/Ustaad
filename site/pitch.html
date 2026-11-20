@@ -10,34 +10,37 @@
 <meta property="og:site_name" content="Ustaad">
 <meta property="og:title" content="Ustaad: the 3-minute pitch">
 <meta property="og:description" content="A live AI coach for factory workers, in their own language, on an ordinary phone. Built on Gemini, Cloud Run and AlloyDB.">
-<meta name="theme-color" content="#E4570B">
+<meta name="theme-color" content="#E5D2BD">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script src="/assets/site.js?v=2"></script>
+<script src="/assets/site.js?v=8"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
-<link rel="stylesheet" href="/assets/site.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=8">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="stripe" aria-hidden="true"></div>
+
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico" aria-hidden="true"></span><span class="sr">Menu</span></button>
-    <nav id="site-nav" class="nav" aria-label="Main">
+    <nav id="site-nav" class="nav-links" aria-label="Main">
       <a href="/how-it-works">How it works</a>
       <a href="/pricing">Pricing</a>
       <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
-      <a class="btn primary" href="/pilot">Request a pilot</a>
+      <a class="btn ink mobile-cta" href="/pilot">Request a pilot</a>
     </nav>
+    <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span lang="hi">उस्ताद</span></a>
+    <div class="head-cta">
+      <a class="btn ink" href="/pilot">Request a pilot</a>
+    </div>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico" aria-hidden="true"></span><span class="sr">Menu</span></button>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
 
-<section class="page-head dark" aria-labelledby="page-title">
+<section class="page-head" aria-labelledby="page-title">
   <div class="wrap">
     <div class="pitch-grid">
       <div>
@@ -46,7 +49,7 @@
         <p class="lede rise" style="--d:2">Ustaad is a live AI coach for factory workers, on an ordinary phone. A senior operator films a task once. Then the phone watches each trainee and talks them through every step in their own language, and a supervisor signs off.</p>
         <div class="cta-row rise" style="--d:3">
           <a class="btn primary" href="/app">Open the live app <span class="arr" aria-hidden="true">→</span></a>
-          <a class="btn ghost" href="/pilot">Request a pilot</a>
+          <a class="btn line" href="/pilot">Request a pilot</a>
         </div>
       </div>
       <div class="loop-card rise" style="--d:3">
@@ -164,7 +167,7 @@
   </div>
 </section>
 
-<section id="ai" class="sec dark" aria-labelledby="ai-title">
+<section id="ai" class="sec sand" aria-labelledby="ai-title">
   <div class="wrap">
     <header class="sec-head reveal">
       <p class="crit"><b>A</b><span class="sr"> · </span>AI</p>
@@ -209,7 +212,14 @@
       <h2 id="g-title">Built on Google, from the API key to the database.</h2>
       <p class="lede">Phones talk only to our server on Cloud Run. The server talks to three Gemini models and keeps every record in AlloyDB. The Gemini key never reaches a phone.</p>
     </header>
-    <figure class="arch dark reveal" id="arch">
+    <figure class="arch dark reveal" id="arch" data-trace="all">
+      <div class="arch-controls" role="group" aria-label="Trace a flow through the architecture">
+        <span class="mono-label">Interactive trace:</span>
+        <button type="button" class="arch-trace-btn" data-arch-trace="all" aria-pressed="true">All flows</button>
+        <button type="button" class="arch-trace-btn" data-arch-trace="capture" aria-pressed="false">1 · Film → Write &amp; translate SOP</button>
+        <button type="button" class="arch-trace-btn" data-arch-trace="coach" aria-pressed="false">2 · Live coach &amp; 2nd-model check</button>
+        <button type="button" class="arch-trace-btn" data-arch-trace="hold" aria-pressed="false">3 · Mistake → Advisory hold &amp; reword</button>
+      </div>
       <div class="arch-map">
         <div class="node n-phone">
           <p class="mono-label">At the station</p>
@@ -237,6 +247,10 @@
           <p class="node-h">AlloyDB for PostgreSQL</p>
           <p>Express edition, in Singapore today through the AlloyDB Auth Proxy. Production pilots move to Mumbai.</p>
         </div>
+      </div>
+      <div class="arch-readout" aria-live="polite">
+        <b data-arch-title>All system flows · End-to-end Google Cloud &amp; Gemini architecture</b>
+        <p data-arch-desc>Phones talk only to Cloud Run (asia-south1). The server holds the Gemini API key, enforces step order, calls Gemini 3.8 Live / 3.8 Flash / 3.5 Flash-Lite, and stores records in AlloyDB via Auth Proxy.</p>
       </div>
       <figcaption>
         <span>How a coached run travels: phone, server, Gemini, and back.</span>
@@ -273,7 +287,7 @@
   </div>
 </section>
 
-<section id="innovation" class="sec dark" aria-labelledby="inn-title">
+<section id="innovation" class="sec sand" aria-labelledby="inn-title">
   <div class="wrap">
     <header class="sec-head reveal">
       <p class="crit"><b>Innovation</b><span class="sr"> · </span>Why it’s a startup</p>
@@ -492,14 +506,16 @@
   </div>
 </section>
 
-<section id="ask" class="cta-band ask dark" aria-labelledby="cta-title">
+<section id="ask" class="cta-wrap" aria-labelledby="cta-title">
   <div class="wrap">
-    <p class="crit reveal"><b>K</b><span class="sr"> · </span>The ask</p>
-    <h2 id="cta-title" class="reveal">Our ask: pilot plants, and a mentor from manufacturing.</h2>
-    <p class="reveal" style="--d:1">A pilot is one line or the training room for about 30 days. We film the first procedures with your senior operators, and a supervisor signs off every certification. Mentors: the pilot form reaches us too.</p>
-    <div class="cta-row reveal" style="--d:2">
-      <a class="btn primary" href="/pilot">Request a pilot</a>
-      <a class="btn ghost" href="/app">Open the live app <span class="arr" aria-hidden="true">→</span></a>
+    <div class="cta-card dark reveal">
+      <p class="crit" style="margin-bottom:18px"><b>K</b><span class="sr"> · </span>The ask</p>
+      <h2 id="cta-title">Our ask: pilot plants, and a mentor from manufacturing.</h2>
+      <p>A pilot is one line or the training room for about 30 days. We film the first procedures with your senior operators, and a supervisor signs off every certification. Mentors: the pilot form reaches us too.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="/pilot">Request a pilot</a>
+        <a class="btn ghost" href="/app">Open the live app <span class="arr" aria-hidden="true">→</span></a>
+      </div>
     </div>
   </div>
 </section>
@@ -509,7 +525,7 @@
 <footer class="site-foot">
   <div class="wrap foot-grid">
     <div>
-      <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
+      <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span lang="hi">उस्ताद</span></a>
       <p>A live AI coach for factory workers, in their own language, on an ordinary phone.</p>
     </div>
     <nav class="foot-nav" aria-label="Footer">
