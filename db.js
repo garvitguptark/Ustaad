@@ -149,6 +149,10 @@ export async function searchProcedures(q, lang = '', limit = 20) {
   return out.sort((a, b) => b.score - a.score || b.created.localeCompare(a.created)).slice(0, limit);
 }
 
+// A run where the trainee tapped through the steps because the AI coach was unavailable (see coach.js).
+export const GUIDED = 'guided mode';
+const isGuided = `CAST(EXISTS (SELECT 1 FROM events g WHERE g.run_id = r.id AND g.kind = 'note' AND g.detail LIKE '${GUIDED}%') AS INTEGER) AS guided`;
+
 export const logEvent = (runId, kind, step, detail = '') =>
   db.run('INSERT INTO events (run_id, t, kind, step, detail) VALUES (?, ?, ?, ?, ?)', runId, now(), kind, step ?? null, detail);
 
@@ -163,7 +167,7 @@ export async function dashboard() {
   const procs = (await db.all(`SELECT id, title, data FROM procedures WHERE status = 'ready' ORDER BY created`))
     .map(p => ({ id: p.id, title: p.title, steps: JSON.parse(p.data).steps }));
   const runs = await db.all(`SELECT r.*, p.title AS proc_title,
-      (SELECT CAST(COUNT(*) AS INTEGER) FROM events e WHERE e.run_id = r.id AND e.kind = 'error') AS errors
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM events e WHERE e.run_id = r.id AND e.kind = 'error') AS errors, ${isGuided}
     FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started DESC`);
   const workers = [...new Set(runs.map(r => r.worker))].sort();
   const matrix = workers.map(w => ({ worker: w, skills: procs.map(p => skillStatus(runs.filter(r => r.worker === w && r.proc_id === p.id))) }));
@@ -184,11 +188,12 @@ const cell = v => { // quote for CSV, and stop Excel treating a worker's name as
 };
 
 export async function exportCsv() {
-  const rows = [['run_id', 'worker', 'procedure', 'language', 'started', 'ended', 'steps_done', 'steps_total', 'completed', 'errors', 'error_details', 'signed_off_by', 'signed_off_at']];
-  for (const r of await db.all('SELECT r.*, p.title AS proc_title, p.data FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started')) {
+  const rows = [['run_id', 'worker', 'procedure', 'language', 'started', 'ended', 'steps_done', 'steps_total', 'completed', 'errors', 'error_details', 'checked_by', 'signed_off_by', 'signed_off_at']];
+  for (const r of await db.all(`SELECT r.*, p.title AS proc_title, p.data, ${isGuided} FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started`)) {
     const errs = await db.all(`SELECT step, detail FROM events WHERE run_id = ? AND kind = 'error' ORDER BY id`, r.id);
     rows.push([r.id, r.worker, r.proc_title ?? '(deleted)', r.lang, r.started, r.ended, r.cur, r.data ? JSON.parse(r.data).steps.length : '',
-      r.completed ? 'yes' : 'no', errs.length, errs.map(e => `step ${e.step}: ${e.detail}`).join(' | '), r.signed_by, r.signed_at]);
+      r.completed ? 'yes' : 'no', errs.length, errs.map(e => `step ${e.step}: ${e.detail}`).join(' | '),
+      r.guided ? 'trainee taps (guided mode)' : 'camera + AI', r.signed_by, r.signed_at]);
   }
   return '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n');
 }

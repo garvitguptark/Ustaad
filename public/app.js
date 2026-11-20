@@ -35,6 +35,10 @@ const TS = {
   bn: ['কাজ, যন্ত্র বা ধাপ দিয়ে খুঁজুন', 'এই খোঁজে কোনো কাজ মেলেনি।'],
 };
 for (const [l, [search, none]] of Object.entries(TS)) Object.assign(T[l], { search, none });
+// Guided mode buttons, per language: [step done, mistake]. The phone's own voice reads steps in VOICE's language.
+const TG = { en: ['Step done', 'Mistake'], hi: ['चरण पूरा', 'गलती'], ta: ['படி முடிந்தது', 'தவறு'], mr: ['पायरी पूर्ण', 'चूक'], te: ['దశ పూర్తయింది', 'తప్పు'], bn: ['ধাপ শেষ', 'ভুল'] };
+for (const [l, [ok, bad]] of Object.entries(TG)) Object.assign(T[l], { ok, bad });
+const VOICE = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', mr: 'mr-IN', te: 'te-IN', bn: 'bn-IN' };
 
 const shell = (title, body, wide = false) => `<div class="stripe"></div><div class="page ${wide ? 'wide' : ''}">
   <div class="top"><a class="back" href="#/" aria-label="Back to home">←</a><h1>${esc(title)}</h1></div><div class="stack">${body}</div></div>`;
@@ -100,7 +104,7 @@ function home() {
     <div class="hero"><h1>Ustaad<span>उस्ताद</span></h1><p>Your best worker, coaching every new hire. Live, in their own language.</p></div>
     <div class="stack">${keyNotice()}
     ${ready ? `<div class="card stack" role="search"><label for="hq">Find a task</label>
-      <input type="search" id="hq" placeholder="Search by task, tool or step, in any language" autocomplete="off"><div id="hres"></div></div>` : ''}
+      <input type="search" id="hq" placeholder="Task, tool or step, any language" autocomplete="off"><div id="hres"></div></div>` : ''}
     <nav class="roles">
       <a class="role" href="#/capture"><span class="num">01</span><div><h2>Film a task</h2><p>Senior operator: show it once, explain it aloud.</p></div><span class="go">→</span></a>
       <a class="role main" href="#/train"><span class="num">02</span><div><h2>Get coached</h2><p>Trainee: be talked through it, step by step. ${ready ? `${ready} task${ready > 1 ? 's' : ''} ready.` : ''}</p></div><span class="go">→</span></a>
@@ -303,6 +307,7 @@ function train(preselect) {
       if (!procId) { $('#err').hidden = false; $('#err').textContent = t.none; return; }
       // Audio must be unlocked inside the tap, before any waiting.
       const ctx = new AudioContext();
+      window.speechSynthesis?.speak(new SpeechSynthesisUtterance('')); // unlocks the phone's voice for guided mode
       go.disabled = true; go.textContent = t.preparing; store.set('worker', worker);
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: camera(), audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -326,7 +331,7 @@ const camera = () => ({ facingMode: store.get('facing') || 'user', width: { idea
 
 async function coach({ ctx, stream, proc, runId, lang }) {
   const t = T[lang], n = proc.steps.length, text = i => proc.local?.steps[i] || proc.steps[i];
-  let cur = 0, errors = 0, shown = 0, playAt = 0, captionDone = true, finished = false, over = false, showTimer, wake, frames, orbTimer;
+  let cur = 0, errors = 0, shown = 0, playAt = 0, captionDone = true, finished = false, over = false, guided = false, showTimer, wake, frames, orbTimer;
   const sources = new Set();
 
   app.innerHTML = `<div class="coach">
@@ -334,8 +339,19 @@ async function coach({ ctx, stream, proc, runId, lang }) {
     <div class="c-top"><div class="segs">${proc.steps.map(() => '<i></i>').join('')}</div><span class="c-count"></span><span class="c-errs" hidden></span>
       <button class="c-btn" id="flip" aria-label="Switch camera">⟲</button><button class="c-btn" id="stop" aria-label="Stop training">✕</button></div>
     <div class="c-bottom"><div class="c-voice"><span class="orb"></span><p class="c-caption">${t.connecting}</p></div>
-      <div class="c-card"></div></div></div>`;
+      <div class="c-card"></div>
+      <div class="c-guided" hidden><button class="btn" data-tap="flag_error">✗ ${esc(t.bad)}</button><button class="btn primary" data-tap="next_step">✓ ${esc(t.ok)}</button></div></div></div>`;
   const root = $('.coach'), video = $('video'), caption = $('.c-caption'), orb = $('.orb');
+
+  // Guided mode (no AI coach): the phone reads each step aloud and the trainee taps when it is done or went wrong.
+  const say = words => { const tts = window.speechSynthesis; if (!tts) return; tts.cancel(); const u = new SpeechSynthesisUtterance(words); u.lang = VOICE[lang]; tts.speak(u); };
+  const sayStep = i => { const s = text(i); caption.textContent = s.instruction; say(`${t.step} ${i + 1}. ${s.instruction} ${s.safety_warning || ''}`); };
+  app.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => {
+    if (ws.readyState !== 1) return;
+    ws.send(JSON.stringify({ type: 'tap', name: b.dataset.tap }));
+    app.querySelectorAll('[data-tap]').forEach(x => { x.disabled = true; setTimeout(() => { x.disabled = false; }, 1200); }); // no double taps
+  });
+  $('.c-card').onclick = () => guided && sayStep(shown);
   const setVideo = () => { video.srcObject = stream; video.classList.toggle('mirror', stream.getVideoTracks()[0]?.getSettings().facingMode !== 'environment'); };
   setVideo();
 
@@ -383,33 +399,39 @@ async function coach({ ctx, stream, proc, runId, lang }) {
     if (m.type === 'turn') captionDone = true;
     if (m.type === 'interrupted') { hush(); captionDone = true; }
     if (m.type === 'status') caption.textContent = t.connecting;
-    if (m.type === 'step' || m.type === 'complete') { cur = m.cur; flash('good'); drawProgress(); clearTimeout(showTimer); if (cur < n) drawStep(cur); }
-    if (m.type === 'error') { errors++; flash('bad'); drawProgress(); navigator.vibrate?.(200); }
+    if (m.type === 'guided') { guided = true; cur = m.cur; drawProgress(); drawStep(cur); $('.c-guided').hidden = false; sayStep(cur); }
+    if (m.type === 'step' || m.type === 'complete') { cur = m.cur; flash('good'); drawProgress(); clearTimeout(showTimer); if (cur < n) { drawStep(cur); if (guided) sayStep(cur); } }
+    if (m.type === 'error') { errors++; flash('bad'); drawProgress(); navigator.vibrate?.(200); if (guided) sayStep(cur); }
     if (m.type === 'card') { drawStep(m.step - 1); clearTimeout(showTimer); showTimer = setTimeout(() => shown !== cur && cur < n && drawStep(cur), 10000); }
-    if (m.type === 'complete') { finished = true; waitForSilence().then(() => end(t.done, t.doneMsg, true)); }
+    if (m.type === 'complete') {
+      finished = true;
+      if (guided) { $('.c-guided').hidden = true; say(`${t.done} ${t.doneMsg}`); }
+      waitForSilence().then(() => end(t.done, t.doneMsg, true));
+    }
     if (m.type === 'fatal') end(t.stopped, m.text, false);
   };
   ws.onclose = () => { if (!finished) end(t.stopped, `${t.step} ${Math.min(cur + 1, n)}/${n}`, false); };
   // Let the coach finish its goodbye before the done screen covers it, but never wait more than 20 s.
-  async function waitForSilence() { await sleep(2500); for (let i = 0; i < 70 && playAt > ctx.currentTime; i++) await sleep(250); }
+  const talking = () => playAt > ctx.currentTime || !!window.speechSynthesis?.speaking;
+  async function waitForSilence() { await sleep(2500); for (let i = 0; i < 70 && talking(); i++) await sleep(250); }
 
   // --- microphone in ---
   try { await ctx.resume(); await ctx.audioWorklet.addModule('/mic-worklet.js'); }
   catch (e) { return end(t.stopped, e.message, false); } // end() ignores this if the session is already over
   if (over) return; // the server ended the session while audio was starting
   const mic = new AudioWorkletNode(ctx, 'mic'), micSrc = ctx.createMediaStreamSource(stream);
-  mic.port.onmessage = e => { if (ws.readyState === 1) ws.send(e.data); };
+  mic.port.onmessage = e => { if (ws.readyState === 1 && !guided) ws.send(e.data); };
   micSrc.connect(mic); mic.connect(ctx.destination); // the worklet outputs silence; connecting it keeps it running
 
   // --- camera in: one frame a second ---
   const cv = document.createElement('canvas');
   frames = setInterval(() => {
-    if (ws.readyState !== 1 || !video.videoWidth || ws.bufferedAmount > 1e6) return;
+    if (guided || ws.readyState !== 1 || !video.videoWidth || ws.bufferedAmount > 1e6) return;
     cv.width = 768; cv.height = Math.round(768 * video.videoHeight / video.videoWidth);
     cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
     ws.send(JSON.stringify({ type: 'frame', data: cv.toDataURL('image/jpeg', 0.6).split(',')[1] }));
   }, 1000);
-  orbTimer = setInterval(() => { const sp = playAt > ctx.currentTime; orb.className = `orb ${sp ? 'speaking' : ws.readyState === 1 ? 'listening' : ''}`; }, 200);
+  orbTimer = setInterval(() => { const sp = talking(); orb.className = `orb ${sp ? 'speaking' : ws.readyState === 1 ? 'listening' : ''}`; }, 200);
 
   navigator.wakeLock?.request('screen').then(w => { wake = w; if (over) w.release(); }).catch(() => {}); // a phone on a stand must not go to sleep
 
@@ -425,7 +447,7 @@ async function coach({ ctx, stream, proc, runId, lang }) {
 
   function stopAll() {
     clearInterval(frames); clearInterval(orbTimer); clearTimeout(showTimer);
-    hush(); ws.onclose = null; ws.close();
+    hush(); window.speechSynthesis?.cancel(); ws.onclose = null; ws.close();
     stream.getTracks().forEach(tr => tr.stop());
     ctx.close().catch(() => {}); wake?.release().catch(() => {});
   }
@@ -448,7 +470,7 @@ async function supervisor() {
     ${pending.length ? `<div class="card"><h2>Awaiting your sign-off</h2>
       <div style="margin-bottom:6px"><label for="sup">Signing off as</label><input type="text" id="sup" maxlength="80" placeholder="Your name" value="${esc(store.get('supervisor'))}"></div>
       ${pending.map(r => `<div class="row"><div class="grow"><strong>${esc(r.worker)} · ${esc(r.proc_title ?? 'Deleted procedure')}</strong>
-        <span class="muted small">${date(r.ended || r.started)} · ${r.errors} correction${r.errors === 1 ? '' : 's'} · ${esc(S.langs[r.lang] || r.lang)}</span></div>
+        <span class="muted small">${date(r.ended || r.started)} · ${r.errors} correction${r.errors === 1 ? '' : 's'} · ${esc(S.langs[r.lang] || r.lang)}${r.guided ? ' · guided: steps tapped by the trainee, not checked on camera' : ''}</span></div>
         <button class="btn sm primary" data-sign="${r.id}">Sign off</button></div>`).join('')}</div>` : ''}
 
     <div class="card"><h2>Skill matrix</h2>${d.matrix.length && d.procedures.length ? `<div class="scroll"><table>
@@ -462,7 +484,7 @@ async function supervisor() {
 
     <div class="card"><h2>Recent runs</h2>${d.runs.length ? `<div class="scroll"><table><tr><th>Worker</th><th>Task</th><th>When</th><th>Steps</th><th>Corrections</th><th>Status</th></tr>
       ${d.runs.slice(0, 30).map(r => `<tr><td class="name">${esc(r.worker)}</td><td>${esc(r.proc_title ?? 'Deleted')}</td><td>${date(r.started)}</td><td>${r.cur}</td><td>${r.errors}</td>
-        <td>${r.signed_by ? `<span class="chip good">Signed: ${esc(r.signed_by)}</span>` : r.completed ? '<span class="chip wait">Completed</span>' : r.ended ? '<span class="chip">Stopped</span>' : '<span class="chip info">In progress</span>'}</td></tr>`).join('')}
+        <td>${r.signed_by ? `<span class="chip good">Signed: ${esc(r.signed_by)}</span>` : r.completed ? '<span class="chip wait">Completed</span>' : r.ended ? '<span class="chip">Stopped</span>' : '<span class="chip info">In progress</span>'}${r.guided ? ' <span class="chip">Guided</span>' : ''}</td></tr>`).join('')}
       </table></div>` : '<p class="muted">Nothing yet.</p>'}
       <p style="margin-top:14px"><a class="btn" href="/api/export.csv" download>Export training records (CSV)</a></p></div>
 

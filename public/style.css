@@ -120,6 +120,9 @@ input[type=text], input[type=password], input[type=search], select { width: 100%
 .c-card h2 { font: 700 20px/1.25 system-ui, "Noto Sans", sans-serif; letter-spacing: 0; margin-top: 2px; }
 .c-card .warn { color: #C8321F; font-size: 14px; font-weight: 600; margin-top: 4px; }
 .c-card.swap { animation: rise .35s; }
+.c-guided { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 10px; }
+.c-guided[hidden] { display: none; }
+.c-guided .btn { min-height: 64px; font-size: 18px; border-radius: 16px; }
 .c-errs { font: 600 13px ui-monospace, monospace; background: #F0503A; color: #fff; border-radius: 99px; padding: 2px 9px; }
 .c-over { position: absolute; inset: 0; display: grid; place-items: center; background: #0E0D0BE8; padding: 24px; text-align: center; }
 .c-over h1 { font-size: 44px; }

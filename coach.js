@@ -1,7 +1,7 @@
 // The live coach: bridges one phone (WebSocket) to one Gemini Live session and turns the model's function calls into logged data.
 import { Modality, Type } from '@google/genai';
-import { ai, liveModel, LANGS, verifyStep } from './gemini.js';
-import { db, getProcedure, logEvent, now } from './db.js';
+import { ai, hasKey, liveModel, LANGS, verifyStep } from './gemini.js';
+import { db, getProcedure, logEvent, now, GUIDED } from './db.js';
 
 const stepNo = { type: Type.INTEGER, description: 'Step number, starting at 1' };
 const tools = [{ functionDeclarations: [
@@ -115,18 +115,41 @@ export async function handleCoach(ws, runId) {
       : `Not confirmed. The second check of the camera picture says: ${v.reason} Do not tell the trainee this step is done. Kindly say what you need to see, then check again.`;
   }
 
+  // One step confirmation or mistake, from the model or (in guided mode) from the trainee's tap: logged and sent to the phone.
+  async function apply(name, args) {
+    const r = applyToolCall(state, name, args);
+    if (r.event) await logEvent(runId, r.event.kind, r.event.step, r.event.detail);
+    if (r.event?.kind === 'step') await db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId);
+    if (r.client) send(r.client);
+    return r.result;
+  }
+
   async function handleCalls(calls) {
     const functionResponses = [];
     for (const fc of calls) {
       const isNext = fc.name === 'next_step' && Number(fc.args?.step_number) === state.cur + 1;
-      const refused = isNext ? await checkStep(state.cur) : '';
-      const r = refused ? { result: refused } : applyToolCall(state, fc.name, fc.args);
-      if (r.event) await logEvent(runId, r.event.kind, r.event.step, r.event.detail);
-      if (r.event?.kind === 'step') await db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId);
-      if (r.client) send(r.client);
-      functionResponses.push({ id: fc.id, name: fc.name, response: { result: r.result } });
+      const result = (isNext && await checkStep(state.cur)) || await apply(fc.name, fc.args);
+      functionResponses.push({ id: fc.id, name: fc.name, response: { result } });
     }
     if (!closed) session?.sendToolResponse({ functionResponses });
+  }
+
+  // Guided mode: when Gemini Live can't be reached (or COACH_OFFLINE=1), the phone reads each step aloud itself and the
+  // trainee taps "done" or "mistake". Steps still go in order and every tap is logged, but the run is marked as guided,
+  // because no camera check confirmed the work.
+  let guided = false;
+  function startGuided(why) {
+    if (guided || closed) return;
+    guided = true; generation++; clearInterval(nudge);
+    session?.close(); session = null;
+    console.log(`run ${runId.slice(0, 8)} switched to guided mode: ${why}`);
+    logEvent(runId, 'note', state.cur + 1, `${GUIDED}: steps confirmed by the trainee, not the camera (${why})`).catch(() => {});
+    send({ type: 'guided', cur: state.cur });
+  }
+  function tap(msg) {
+    if (msg.type !== 'tap' || !['next_step', 'flag_error'].includes(msg.name) || state.cur >= state.total) return;
+    apply(msg.name, { step_number: state.cur + 1, kind: 'incorrect', detail: 'marked by the trainee in guided mode' })
+      .catch(e => console.error('Guided tap failed:', e.message));
   }
 
   async function connect() {
@@ -151,7 +174,7 @@ export async function handleCoach(ws, runId) {
           onclose: e => {
             if (gen !== generation || closed) return;
             session = null;
-            if (++fails > 4) { send({ type: 'fatal', text: `The coach lost its connection to Gemini. ${e?.reason || ''}`.trim() }); return ws.close(); }
+            if (++fails > 4) return startGuided(`lost the connection to Gemini ${e?.reason || ''}`.trim());
             send({ type: 'status', text: 'reconnecting' });
             setTimeout(connect, 600 * fails);
           },
@@ -164,14 +187,14 @@ export async function handleCoach(ws, runId) {
       greeted = true;
     } catch (e) {
       console.error('Coach connect failed:', e.message);
-      send({ type: 'fatal', text: e.message });
-      ws.close();
+      startGuided(`could not connect to Gemini: ${e.message}`);
     }
   }
 
   ws.on('message', (data, isBinary) => {
-    if (!session) return;
     try {
+      if (guided) return isBinary || tap(JSON.parse(data.toString()));
+      if (!session) return;
       if (isBinary) return session.sendRealtimeInput({ audio: { data: data.toString('base64'), mimeType: 'audio/pcm;rate=16000' } });
       const msg = JSON.parse(data.toString());
       if (msg.type === 'frame' && typeof msg.data === 'string') {
@@ -190,5 +213,6 @@ export async function handleCoach(ws, runId) {
   });
   ws.on('error', () => ws.close());
 
-  connect();
+  if (process.env.COACH_OFFLINE === '1' || !hasKey()) startGuided(hasKey() ? 'COACH_OFFLINE is on' : 'no Gemini API key');
+  else connect();
 }

@@ -7,7 +7,7 @@ import path from 'node:path';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ustaad-test-'));
 const { applyToolCall } = await import('./coach.js');
-const { skillStatus, exportCsv, db, searchProcedures, putFrame, getFrame, frameSteps, deleteProcedure, dashboard, getSetting, setSetting, getProcedure } = await import('./db.js');
+const { skillStatus, exportCsv, db, searchProcedures, putFrame, getFrame, frameSteps, deleteProcedure, dashboard, getSetting, setSetting, getProcedure, GUIDED } = await import('./db.js');
 
 // ---------- step tracking ----------
 const s = { cur: 0, total: 3 };
@@ -72,8 +72,13 @@ await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started, completed) V
 await db.run(`INSERT INTO events (run_id, t, kind, step, detail) VALUES ('r2', 'now', 'error', 2, 'incorrect: loose')`);
 const d = await dashboard();
 assert.equal(d.runs.find(r => r.id === 'r2').errors, 1);            // counts come back as numbers on both databases
+assert.equal(d.runs.find(r => r.id === 'r2').guided, 0);
 assert.equal(d.problemSteps[0].errors, 1);
 assert.deepEqual(d.matrix, [{ worker: 'Asha', skills: ['awaiting sign-off', ''] }]);
+await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started) VALUES ('r3', 'p2', 'Ravi', 'ta', '2026-01-04')`);
+await db.run(`INSERT INTO events (run_id, t, kind, step, detail) VALUES ('r3', 'now', 'note', 1, ?)`, `${GUIDED}: steps confirmed by the trainee`);
+assert.equal((await dashboard()).runs.find(r => r.id === 'r3').guided, 1); // runs tapped through without the AI coach are marked
+assert.ok((await exportCsv()).includes('"","trainee taps (guided mode)"')); // and say so in the CSV
 const signoff = () => db.run('UPDATE runs SET signed_by = ?, signed_at = ? WHERE id = ? AND completed = 1 AND signed_by IS NULL', 'Meena', 'now', 'r2');
 assert.equal((await signoff()).changes, 1);
 assert.equal((await signoff()).changes, 0);                         // a run can only be signed off once

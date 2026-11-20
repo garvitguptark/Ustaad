@@ -1,4 +1,5 @@
 {
+  "id": "/app",
   "name": "Ustaad",
   "short_name": "Ustaad",
   "description": "Live AI coach for factory workers, in their own language.",
@@ -9,7 +10,12 @@
   "background_color": "#F5F1EA",
   "theme_color": "#E4570B",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Get coached", "url": "/app#/train", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Supervisor", "url": "/app#/supervisor", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -17,14 +17,18 @@ const clean = e => { try { return new Error(JSON.parse(e.message).error.message)
 const FALLBACKS = (process.env.MODEL_FALLBACK || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash,gemini-2.5-flash').split(',').map(s => s.trim()).filter(Boolean);
 // One pass only: someone is waiting on the other end, and for long waits the person picks models themselves (generateAsking).
 async function generate(g, req, timeout = 90000) {
+  const seen = new Set();
   for (const model of new Set([req.model, ...FALLBACKS])) {
     try { return await g.models.generateContent({ ...req, model, config: { ...req.config, httpOptions: { timeout, apiVersion: 'v1beta' } } }); }
     catch (e) {
       if (![404, 429, 503, 504].includes(e.status)) throw clean(e);
+      seen.add(e.status);
       console.warn(`${model} unavailable (${e.status})`);
     }
   }
-  throw Object.assign(new Error('Gemini is busy right now: every model was overloaded or too slow. Wait a few minutes and try again.'), { busy: true });
+  throw Object.assign(new Error(seen.size === 1 && seen.has(429) // quotas are per model, so this means every one ran out
+    ? 'Every Gemini model has used up its quota for this API key. Wait a minute and try again; daily limits reset at midnight Pacific time.'
+    : 'Gemini is busy right now: every model was overloaded or too slow. Wait a few minutes and try again.'), { busy: true });
 }
 
 // The person picked the models, best first. Try them in that order, and when one fails ask them before moving on.
@@ -39,7 +43,8 @@ async function generateAsking(g, req, models, ask, onStage) {
     } catch (e) {
       if (![404, 429, 503, 504].includes(e.status)) throw clean(e);
       console.warn(`${model} unavailable (${e.status}); asking which model to use next`);
-      const why = e.status === 404 ? 'is not available to your project' : e.status === 504 ? 'took too long to answer' : 'is busy right now';
+      const why = e.status === 404 ? 'is not available to your project' : e.status === 504 ? 'took too long to answer'
+        : e.status === 429 ? 'has used up its quota for this API key' : 'is busy right now';
       const next = models[i + 1];
       const choice = await ask(next ? `${model} ${why}. Switch to ${next}?` : `${model} ${why}, and it was the last model you picked.`, {
         ...(next ? { next: `Switch to ${next}` } : models.length > 1 ? { restart: `Start again from ${models[0]}` } : {}),
@@ -178,9 +183,10 @@ export async function translateProcedure(p, lang) {
   const src = { title: p.title, safety_gear: p.safety_gear, steps: p.steps.map(s => ({ instruction: s.instruction, quality_check: s.quality_check || '', safety_warning: s.safety_warning || '' })) };
   const str = { type: Type.STRING };
   const res = await generate(ai(), {
-    model: sopModel(),
+    model: process.env.MODEL_TRANSLATE || FALLBACKS[0], // a fast model: translating text is easy, and a trainee is waiting
     contents: `Translate every string value in this factory work procedure into ${LANGS[lang]}, as spoken on an Indian shop floor: simple everyday words, ` +
-      `and keep tool names that workers say in English. Keep the structure, the order and the number of steps exactly the same. Keep empty strings empty.\n${JSON.stringify(src)}`,
+      `and keep tool names that workers say in English. Write in the ${LANGS[lang]} script, never in Latin letters (no Hinglish or romanised text), ` +
+      `except for those English tool names. Keep the structure, the order and the number of steps exactly the same. Keep empty strings empty.\n${JSON.stringify(src)}`,
     config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT, properties: {
       title: str, safety_gear: { type: Type.ARRAY, items: str },
       steps: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { instruction: str, quality_check: str, safety_warning: str }, required: ['instruction'] } },

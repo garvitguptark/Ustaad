@@ -3,9 +3,10 @@
 Live AI coach for factory workers, in their own language, on an ordinary phone.
 
 1. **Capture**: a senior operator films a task once, or you paste a public YouTube link. Gemini writes the procedure, with a key frame for every step of an uploaded video. You tick which Gemini models to try, best first, and Ustaad asks before switching when one is busy.
-4. **Search**: find any task by name, tool or step, with typo tolerance and in any language a procedure has been translated into.
-2. **Coach**: a phone on a stand watches the trainee and talks them through each step in Hindi, Tamil, Marathi, Telugu, Bengali or English. It catches skipped steps, wrong order, mistakes and missing safety gear.
-3. **Certify**: every run is logged step by step. A supervisor signs off, sees the skill matrix and the steps that cause mistakes, and exports training records as CSV.
+2. **Search**: find any task by name, tool or step, with typo tolerance and in any language a procedure has been translated into.
+3. **Coach**: a phone on a stand watches the trainee and talks them through each step in Hindi, Tamil, Marathi, Telugu, Bengali or English. It catches skipped steps, wrong order, mistakes and missing safety gear. A second model checks the camera picture before any step counts.
+   If Gemini Live can't be reached, the coach switches to **guided mode**: the phone reads each step aloud and the trainee taps *Step done* or *Mistake*. Those runs are marked "Guided" for the supervisor and in the CSV, because no camera check confirmed them. Set `COACH_OFFLINE=1` to always use it.
+4. **Certify**: every run is logged step by step. A supervisor signs off, sees the skill matrix and the steps that cause mistakes, and exports training records as CSV.
 
 ## Run it
 
@@ -44,6 +45,14 @@ npx cloudflared tunnel --url http://localhost:8000
 Before you share a link, set `ACCESS_CODE` and `SUPERVISOR_PIN` in `.env`. Without them anyone with the link can use your Gemini key and sign off certifications.
 
 On Android Chrome, open the menu and choose **Add to Home screen** to install it like an app.
+
+## Phone app
+
+Today Ustaad is an installable web app: on Android Chrome, **Add to Home screen** gives it its own icon, full screen,
+with shortcuts to *Get coached* and *Supervisor*. The Play Store version will wrap this same app as a Trusted Web
+Activity with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (`npx @bubblewrap/cli init --manifest
+https://YOUR-DOMAIN/manifest.webmanifest`), so there is no second codebase. That needs a stable HTTPS domain and a
+`/.well-known/assetlinks.json` with the app's signing-key fingerprint, added once the signing key exists.
 
 ## Live on Google Cloud
 
