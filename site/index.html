@@ -15,7 +15,7 @@
 <script src="/assets/site.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
 <link rel="stylesheet" href="/assets/site.css?v=2">
 </head>
 <body>
@@ -36,10 +36,9 @@
 
 <main id="main" tabindex="-1">
 
-<section class="hero dark grid-bg" aria-labelledby="hero-title">
+<section class="hero dark" aria-labelledby="hero-title">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow rise"><span class="live-dot" aria-hidden="true"></span>Live AI coach for the shop floor</p>
       <h1 id="hero-title" class="rise" style="--d:1">Your best worker, coaching <em>every new hire.</em></h1>
       <p class="lede rise" style="--d:2">Film a task once. A phone at the station then watches each trainee and talks them through every step in their own language, catching skipped steps, mistakes and missing safety gear before they move on.</p>
       <div class="cta-row rise" style="--d:3">
@@ -54,7 +53,6 @@
     </div>
 
     <figure class="demo" id="demo">
-      <div class="demo-glow" aria-hidden="true"></div>
       <div class="phone" aria-hidden="true">
         <div class="screen" data-step="1" lang="hi">
           <svg class="scene" viewBox="0 0 300 600" preserveAspectRatio="xMidYMid slice" focusable="false">
@@ -119,25 +117,19 @@
 <section class="sec paper" aria-labelledby="problem-title">
   <div class="wrap">
     <header class="sec-head reveal">
-      <p class="eyebrow">The problem</p>
       <h2 id="problem-title">The same station, re-staffed again and again.</h2>
-      <p class="lede">Plants are adding people faster than they can train them, and many of them are on contract. Every new face at a station means starting the training over.</p>
+      <p class="lede">Plants are adding people faster than they can train them. Every new face at a station means starting the training over.</p>
     </header>
-    <ul class="stats" role="list">
-      <li class="stat reveal">
-        <p class="stat-num"><span data-count="10">10</span><span class="u">M</span></p>
-        <p>people: the skill gap in electronics alone, as the sector adds about 12 million jobs by 2027.</p>
-        <p class="src">Source: TeamLease</p>
-      </li>
-      <li class="stat reveal" style="--d:1">
-        <p class="stat-num"><span data-count="42">42</span><span class="u">%</span></p>
-        <p>of workers in registered factories are on contract, the highest share since 1997–98.</p>
-        <p class="src">Source: ASI 2023–24</p>
-      </li>
-      <li class="stat reveal" style="--d:2">
+    <ul class="stats two" role="list">
+      <li class="stat">
         <p class="stat-num"><span data-count="58.9">58.9</span><span class="u">%</span></p>
         <p>of workers aged 15 to 59 have had no vocational or technical training.</p>
         <p class="src">Source: <a href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">PLFS 2025, via Business Today</a></p>
+      </li>
+      <li class="stat">
+        <p class="stat-num"><span class="u">₹</span><span data-count="15000">15,000</span></p>
+        <p>a month: what a factory worker earns on average. Training has to cost a small share of that.</p>
+        <p class="src">Source: <a href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">Business Today</a></p>
       </li>
     </ul>
     <div class="today reveal">
@@ -154,13 +146,12 @@
 <section class="sec white" aria-labelledby="flow-title">
   <div class="wrap">
     <header class="sec-head reveal">
-      <p class="eyebrow">How it works</p>
       <h2 id="flow-title">Film it once. Coach it every time. Prove it at audit.</h2>
     </header>
     <ol class="flow" role="list">
       <li class="flow-item">
         <div class="flow-text reveal">
-          <p class="num">01 / Capture</p>
+          <p class="num">Capture</p>
           <h3>Your best operator films the task once.</h3>
           <p>They do the job at normal speed and explain it aloud, in their own language. Gemini watches the video and writes the procedure: every step with a key-frame picture, the tools, a quality check and a safety warning, plus the safety gear needed.</p>
         </div>
@@ -177,7 +168,7 @@
       </li>
       <li class="flow-item">
         <div class="flow-text reveal">
-          <p class="num">02 / Coach</p>
+          <p class="num">Coach</p>
           <h3>A phone at the station talks the trainee through it.</h3>
           <p>On a stand at the workstation, the phone watches through its camera and speaks each step in Hindi, Tamil, Marathi, Telugu, Bengali or English. It catches skipped steps, wrong order, mistakes and missing safety gear before they move on, and answers questions asked out loud, hands full.</p>
         </div>
@@ -192,7 +183,7 @@
       </li>
       <li class="flow-item">
         <div class="flow-text reveal">
-          <p class="num">03 / Certify</p>
+          <p class="num">Certify</p>
           <h3>Every run is on the record. A supervisor signs it off.</h3>
           <p>Each coached run is logged step by step. Supervisors see who is certified on which task and the steps that cause the most mistakes, sign off certifications, and export training records as CSV for ISO 9001 and IATF 16949 audits.</p>
         </div>
@@ -214,7 +205,7 @@
       </li>
       <li class="flow-item">
         <div class="flow-text reveal">
-          <p class="num">04 / Improve</p>
+          <p class="num">Improve</p>
           <h3>Then the mistakes make the procedure clearer.</h3>
           <p>For a step that keeps causing mistakes, Gemini suggests clearer wording from the mistakes the coach logged. The supervisor edits and approves it. The procedure gets a new version with the change on record, translations are redone, and the screen shows mistakes per run before and after.</p>
         </div>
@@ -295,7 +286,6 @@
 <section class="sec dark" aria-labelledby="why-title">
   <div class="wrap">
     <header class="sec-head reveal">
-      <p class="eyebrow">Why Ustaad</p>
       <h2 id="why-title">Built for the line, not the classroom.</h2>
     </header>
     <ul class="why-grid" role="list">
@@ -326,7 +316,6 @@
 <section class="sec paper" aria-labelledby="who-title">
   <div class="wrap">
     <header class="sec-head reveal">
-      <p class="eyebrow">Who it’s for</p>
       <h2 id="who-title">For plants where the line never stops hiring.</h2>
       <p class="lede">Mid-to-large factories with high workforce churn, starting with electronics and auto-component plants around Noida, Pune and Chennai.</p>
     </header>
@@ -343,7 +332,7 @@
   </div>
 </section>
 
-<section class="cta-band dark grid-bg" aria-labelledby="cta-title">
+<section class="cta-band dark" aria-labelledby="cta-title">
   <div class="wrap">
     <h2 id="cta-title" class="reveal">Put Ustaad on one line for 30 days.</h2>
     <p class="reveal" style="--d:1">We’ll help you film your first procedures and set up a station. Pilots are opening with plants around Noida, Pune and Chennai: be one of the first.</p>

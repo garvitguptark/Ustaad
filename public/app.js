@@ -468,7 +468,7 @@ function train(preselect, qParams = new URLSearchParams()) {
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <label for="tq" style="margin:0">${t.task}</label>
-            <button type="button" class="btn sm" id="btnScanQr" style="min-height:34px;padding:0 10px;font-size:13px">📷 Scan QR</button>
+            <button type="button" class="btn sm" id="btnScanQr" style="min-height:34px;padding:0 10px;font-size:13px">Scan QR</button>
           </div>
           <input type="search" id="tq" placeholder="${esc(t.search)}" autocomplete="off" value="${esc(query)}">
           <div class="pick" id="tres" role="listbox" aria-label="${esc(t.task)}"></div>
