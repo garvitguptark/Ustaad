@@ -1,7 +1,7 @@
 // The live coach: bridges one phone (WebSocket) to one Gemini Live session and turns the model's function calls into logged data.
 import { Modality, Type } from '@google/genai';
 import { ai, hasKey, liveModel, LANGS, verifyStep } from './gemini.js';
-import { db, getProcedure, logEvent, now, GUIDED } from './db.js';
+import { db, getProcedure, logEvent, now, GUIDED, putRunFrame } from './db.js';
 
 const stepNo = { type: Type.INTEGER, description: 'Step number, starting at 1' };
 const tools = [{ functionDeclarations: [
@@ -15,6 +15,18 @@ const tools = [{ functionDeclarations: [
   { name: 'show_card', description: 'Show the picture card of a step on the trainee\'s screen, for example when they ask about it.',
     parameters: { type: Type.OBJECT, properties: { step_number: stepNo }, required: ['step_number'] } },
 ] }];
+
+// Dispatches station signal (Andon advisory hold / confirmed) to connected listeners and optional plant PLC webhook
+export const stationListeners = new Set();
+export function notifyStationSignal(signal) {
+  const payload = { ...signal, t: now() };
+  for (const fn of stationListeners) try { fn(payload); } catch {}
+  const hookUrl = process.env.ADVISORY_HOLD_WEBHOOK || '';
+  if (hookUrl && payload.status === 'hold') {
+    fetch(hookUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+      .catch(e => console.warn('Advisory hold webhook error:', e.message));
+  }
+}
 
 // Decides what a function call from the model does. Steps can only be confirmed one at a time, in order,
 // so the model cannot wave a trainee past a step it never checked.
@@ -110,7 +122,10 @@ export async function handleCoach(ws, runId) {
     lastCheckAt = Date.now();
     const v = await verifyStep(p.steps[i], lastFrame);
     console.log(`run ${runId.slice(0, 8)} step ${i + 1} check by ${v.model || 'none'}: ${v.done ? 'yes' : 'no'}, ${v.reason}`);
-    if (v.done) return '';
+    if (v.done) {
+      if (lastFrame) putRunFrame(runId, i + 1, lastFrame).catch(e => console.warn('Could not save confirmed run frame:', e.message));
+      return '';
+    }
     return v.busy ? 'Not confirmed: the picture could not be double-checked just now. Ask the trainee to keep the finished work steady in front of the camera, then check again.'
       : `Not confirmed. The second check of the camera picture says: ${v.reason} Do not tell the trainee this step is done. Kindly say what you need to see, then check again.`;
   }
@@ -119,7 +134,12 @@ export async function handleCoach(ws, runId) {
   async function apply(name, args) {
     const r = applyToolCall(state, name, args);
     if (r.event) await logEvent(runId, r.event.kind, r.event.step, r.event.detail);
-    if (r.event?.kind === 'step') await db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId);
+    if (r.event?.kind === 'step') {
+      await db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId);
+      notifyStationSignal({ runId, procId: p.id, taskTitle: p.title, worker: run.worker, step: state.cur, total: state.total, status: state.cur === state.total ? 'completed' : 'step_confirmed' });
+    } else if (r.event?.kind === 'error') {
+      notifyStationSignal({ runId, procId: p.id, taskTitle: p.title, worker: run.worker, step: r.event.step, total: state.total, status: 'hold', reason: r.event.detail });
+    }
     if (r.client) send(r.client);
     return r.result;
   }

@@ -50,6 +50,7 @@ await driver.exec(`
   CREATE TABLE IF NOT EXISTS procedures (id TEXT PRIMARY KEY, title TEXT, status TEXT, stage TEXT, data TEXT, created TEXT);
   CREATE TABLE IF NOT EXISTS translations (proc_id TEXT, lang TEXT, data TEXT, PRIMARY KEY (proc_id, lang));
   CREATE TABLE IF NOT EXISTS frames (proc_id TEXT, n INTEGER, jpeg ${BLOB}, PRIMARY KEY (proc_id, n));
+  CREATE TABLE IF NOT EXISTS run_frames (run_id TEXT, step INTEGER, jpeg ${BLOB}, created TEXT, PRIMARY KEY (run_id, step));
   CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, proc_id TEXT, worker TEXT, lang TEXT, started TEXT, ended TEXT,
     cur INTEGER DEFAULT 0, completed INTEGER DEFAULT 0, signed_by TEXT, signed_at TEXT);
   CREATE TABLE IF NOT EXISTS events (id ${AUTO_ID}, run_id TEXT, t TEXT, kind TEXT, step INTEGER, detail TEXT);
@@ -89,6 +90,13 @@ export async function getFrame(procId, n) {
   return r ? Buffer.from(r.jpeg) : null;
 }
 export const frameSteps = async procId => new Set((await db.all('SELECT n FROM frames WHERE proc_id = ?', procId)).map(r => Number(r.n)));
+export const putRunFrame = (runId, step, jpeg) =>
+  db.run('INSERT INTO run_frames (run_id, step, jpeg, created) VALUES (?, ?, ?, ?) ON CONFLICT (run_id, step) DO UPDATE SET jpeg = excluded.jpeg', runId, step, jpeg, now());
+export async function getRunFrame(runId, step) {
+  const r = await db.get('SELECT jpeg FROM run_frames WHERE run_id = ? AND step = ?', runId, step);
+  return r ? Buffer.from(r.jpeg) : null;
+}
+
 export const deleteProcedure = async id => {
   for (const t of ['procedures WHERE id', 'translations WHERE proc_id', 'frames WHERE proc_id']) await db.run(`DELETE FROM ${t} = ?`, id);
 };
@@ -188,12 +196,87 @@ const cell = v => { // quote for CSV, and stop Excel treating a worker's name as
 };
 
 export async function exportCsv() {
-  const rows = [['run_id', 'worker', 'procedure', 'language', 'started', 'ended', 'steps_done', 'steps_total', 'completed', 'errors', 'error_details', 'checked_by', 'signed_off_by', 'signed_off_at']];
+  const rows = [['run_id', 'worker', 'procedure', 'language', 'started', 'ended', 'duration_seconds', 'steps_done', 'steps_total', 'completed', 'errors', 'error_details', 'step_timings_seconds', 'checked_by', 'signed_off_by', 'signed_off_at']];
   for (const r of await db.all(`SELECT r.*, p.title AS proc_title, p.data, ${isGuided} FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started`)) {
-    const errs = await db.all(`SELECT step, detail FROM events WHERE run_id = ? AND kind = 'error' ORDER BY id`, r.id);
-    rows.push([r.id, r.worker, r.proc_title ?? '(deleted)', r.lang, r.started, r.ended, r.cur, r.data ? JSON.parse(r.data).steps.length : '',
+    const events = await db.all(`SELECT t, kind, step, detail FROM events WHERE run_id = ? ORDER BY id`, r.id);
+    const errs = events.filter(e => e.kind === 'error');
+
+    // Calculate step durations: time from previous step (or run start) to each completed step
+    const stepEvents = events.filter(e => e.kind === 'step' && e.step != null);
+    let prevTime = r.started ? new Date(r.started).getTime() : NaN;
+    const timings = [];
+    for (const s of stepEvents) {
+      const stepTime = s.t ? new Date(s.t).getTime() : NaN;
+      if (!isNaN(prevTime) && !isNaN(stepTime) && stepTime >= prevTime) {
+        const sec = Math.round((stepTime - prevTime) / 1000);
+        timings.push(`step ${s.step}: ${sec}s`);
+        prevTime = stepTime;
+      }
+    }
+
+    // Total duration in seconds
+    let totalSec = '';
+    if (r.started && r.ended) {
+      const st = new Date(r.started).getTime(), en = new Date(r.ended).getTime();
+      if (!isNaN(st) && !isNaN(en) && en >= st) totalSec = Math.round((en - st) / 1000);
+    }
+
+    rows.push([r.id, r.worker, r.proc_title ?? '(deleted)', r.lang, r.started, r.ended, totalSec, r.cur, r.data ? JSON.parse(r.data).steps.length : '',
       r.completed ? 'yes' : 'no', errs.length, errs.map(e => `step ${e.step}: ${e.detail}`).join(' | '),
+      timings.join(' | '),
       r.guided ? 'trainee taps (guided mode)' : 'camera + AI', r.signed_by, r.signed_at]);
   }
   return '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n');
+}
+
+// Exports step-labelled demonstration data for training automation cobots and robotics models
+export async function exportRobotDemo() {
+  const demos = [];
+  const runs = await db.all(`SELECT r.*, p.title AS proc_title, p.data, ${isGuided} FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id WHERE r.completed = 1 ORDER BY r.started DESC`);
+  for (const r of runs) {
+    const events = await db.all(`SELECT t, kind, step, detail FROM events WHERE run_id = ? ORDER BY id`, r.id);
+    const runFrameRows = await db.all(`SELECT step FROM run_frames WHERE run_id = ?`, r.id);
+    const confirmedFrames = new Set(runFrameRows.map(x => Number(x.step)));
+
+    const procData = r.data ? JSON.parse(r.data) : { steps: [], safety_gear: [] };
+    const stepEvents = events.filter(e => e.kind === 'step' && e.step != null);
+    const errorEvents = events.filter(e => e.kind === 'error');
+
+    let prevTime = r.started ? new Date(r.started).getTime() : NaN;
+    const stepsData = [];
+    for (const se of stepEvents) {
+      const stepIdx = se.step - 1;
+      const stepMeta = procData.steps?.[stepIdx] || {};
+      const stepTime = se.t ? new Date(se.t).getTime() : NaN;
+      const durationSec = (!isNaN(prevTime) && !isNaN(stepTime) && stepTime >= prevTime) ? Math.round((stepTime - prevTime) / 1000) : null;
+      prevTime = stepTime;
+
+      stepsData.push({
+        step_number: se.step,
+        instruction: stepMeta.instruction || '',
+        tools: stepMeta.tools || [],
+        quality_check: stepMeta.quality_check || '',
+        safety_warning: stepMeta.safety_warning || '',
+        duration_seconds: durationSec,
+        has_verified_camera_picture: confirmedFrames.has(se.step),
+        frame_url: confirmedFrames.has(se.step) ? `/api/runs/${r.id}/frames/${se.step}.jpg` : null,
+        completed_at: se.t
+      });
+    }
+
+    demos.push({
+      run_id: r.id,
+      task_title: r.proc_title || 'Procedure',
+      worker_anonymized_id: crypto.createHash('sha256').update(r.worker || 'anon').digest('hex').slice(0, 12),
+      language: r.lang,
+      verified_by: r.guided ? 'trainee_guided_tap' : 'multimodal_gemini_camera',
+      supervisor_signed_off: !!r.signed_by,
+      signed_off_at: r.signed_at || null,
+      safety_gear_required: procData.safety_gear || [],
+      error_count: errorEvents.length,
+      errors_corrected: errorEvents.map(e => ({ step: e.step, detail: e.detail })),
+      trajectory_steps: stepsData
+    });
+  }
+  return { version: '1.0', format: 'ustaad_step_demonstration_dataset', exported_at: now(), total_demonstrations: demos.length, demonstrations: demos };
 }

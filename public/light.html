@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ustaad · Station Andon Light</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-ready: #0A140D; --glow-ready: #238636; --badge-ready: #2ea043;
+    --bg-hold: #1C0A0A; --glow-hold: #DA3633; --badge-hold: #F85149;
+    --bg-step: #140E0A; --glow-step: #D97706; --badge-step: #F59E0B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0E0D0B; color: #fff; font-family: system-ui, sans-serif;
+    height: 100vh; display: grid; grid-template-rows: auto 1fr auto; padding: 24px;
+    overflow: hidden; transition: background 0.4s ease;
+  }
+  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding-bottom: 16px; }
+  .logo { font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .logo span { color: #E4570B; margin-left: 6px; }
+  .station-badge { font-family: 'JetBrains Mono', monospace; font-size: 14px; background: #222; padding: 6px 14px; border-radius: 99px; border: 1px solid #444; }
+
+  main { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .beacon-wrap { position: relative; width: 180px; height: 180px; margin-bottom: 24px; }
+  .beacon {
+    width: 100%; height: 100%; border-radius: 50%;
+    background: #2ea043; box-shadow: 0 0 80px #238636;
+    transition: all 0.4s ease;
+  }
+  .pulse-ring {
+    position: absolute; inset: -15px; border-radius: 50%;
+    border: 3px solid currentColor; opacity: 0;
+    animation: ring 2s infinite; pointer-events: none;
+  }
+  @keyframes ring { 0% { transform: scale(0.95); opacity: 0.8; } 100% { transform: scale(1.35); opacity: 0; } }
+
+  .status-label { font-family: 'Bricolage Grotesque', sans-serif; font-size: clamp(38px, 7vw, 68px); font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; margin-bottom: 12px; }
+  .task-meta { font-size: 22px; color: #ddd; max-width: 600px; margin-bottom: 8px; }
+  .detail-box { font-size: 18px; padding: 10px 20px; border-radius: 12px; background: #222; border: 1px solid #444; margin-top: 10px; max-width: 650px; }
+
+  body.status-ready { background: var(--bg-ready); }
+  body.status-ready .beacon { background: #2ea043; box-shadow: 0 0 100px #238636; color: #2ea043; }
+  body.status-ready .status-label { color: #56d364; }
+
+  body.status-step_confirmed { background: var(--bg-ready); }
+  body.status-step_confirmed .beacon { background: #2ea043; box-shadow: 0 0 100px #238636; color: #2ea043; }
+  body.status-step_confirmed .status-label { color: #56d364; }
+
+  body.status-hold { background: var(--bg-hold); }
+  body.status-hold .beacon { background: #f85149; box-shadow: 0 0 130px #da3633; color: #f85149; }
+  body.status-hold .status-label { color: #ff7b72; }
+  body.status-hold .detail-box { background: #3b1212; border-color: #f85149; color: #ffc8c8; font-weight: 600; }
+
+  footer { display: flex; justify-content: space-between; font-size: 13px; color: #888; border-top: 1px solid #333; padding-top: 14px; font-family: 'JetBrains Mono', monospace; }
+</style>
+</head>
+<body class="status-ready">
+  <header>
+    <div class="logo">Ustaad<span>उस्ताद</span> · Line Andon</div>
+    <div class="station-badge" id="stationId">STATION-01 · LIVE FEED</div>
+  </header>
+
+  <main>
+    <div class="beacon-wrap">
+      <div class="beacon"></div>
+      <div class="pulse-ring"></div>
+    </div>
+    <h1 class="status-label" id="statusText">Station Ready</h1>
+    <p class="task-meta" id="taskText">Waiting for operator or active coaching session</p>
+    <div class="detail-box" id="detailText">Advisory signal active · Dual camera verification enabled</div>
+  </main>
+
+  <footer>
+    <span>PLC Advisory Signal: OK (Listening on SSE)</span>
+    <span id="lastPing">Connected</span>
+  </footer>
+
+  <script>
+    const body = document.body;
+    const statusText = document.getElementById('statusText');
+    const taskText = document.getElementById('taskText');
+    const detailText = document.getElementById('detailText');
+    const lastPing = document.getElementById('lastPing');
+
+    const evSource = new EventSource('/api/station-signal');
+    evSource.onmessage = e => {
+      try {
+        const d = JSON.parse(e.data);
+        lastPing.textContent = 'Signal: ' + new Date().toLocaleTimeString();
+        if (d.status === 'ready') return;
+
+        body.className = 'status-' + d.status;
+        if (d.status === 'hold') {
+          statusText.textContent = 'Advisory Hold';
+          taskText.textContent = `${d.worker || 'Operator'} · ${d.taskTitle || 'Task'} (Step ${d.step}/${d.total})`;
+          detailText.textContent = '⚠ ' + (d.reason || 'Check workstation safety & step verification');
+        } else if (d.status === 'step_confirmed') {
+          statusText.textContent = `Step ${d.step}/${d.total} Confirmed`;
+          taskText.textContent = `${d.worker} · ${d.taskTitle}`;
+          detailText.textContent = '✓ Step verified on camera by Ustaad';
+        } else if (d.status === 'completed') {
+          statusText.textContent = 'Task Complete';
+          taskText.textContent = `${d.worker} · ${d.taskTitle}`;
+          detailText.textContent = '✓ All steps verified. Awaiting supervisor sign-off.';
+        }
+      } catch (err) {}
+    };
+    evSource.onerror = () => { lastPing.textContent = 'Reconnecting...'; };
+  </script>
+</body>
+</html>

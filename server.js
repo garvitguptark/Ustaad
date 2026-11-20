@@ -6,9 +6,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, searchProcedures, putFrame, getFrame, frameSteps, deleteProcedure } from './db.js';
+import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, exportRobotDemo, searchProcedures, putFrame, getFrame, getRunFrame, frameSteps, deleteProcedure } from './db.js';
 import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId, rankModels } from './gemini.js';
-import { handleCoach } from './coach.js';
+import { handleCoach, stationListeners, notifyStationSignal } from './coach.js';
 
 const PORT = +process.env.PORT || 8000;
 const PUBLIC = path.join(import.meta.dirname, 'public'); // the app, served at /app
@@ -48,6 +48,48 @@ async function readBody(req, max) {
 async function readJson(req) { try { return JSON.parse((await readBody(req, 1e5)).toString() || '{}'); } catch (e) { throw e.status ? e : new HttpError(400, 'Bad JSON'); } }
 const readyProc = async id => { const p = UUID.test(id) && await getProcedure(id); if (!p) throw new HttpError(404, 'Procedure not found'); return p; };
 const quietly = promise => promise.catch(e => console.error('Database write failed:', e.message)); // for writes nobody waits on
+
+// Scrapes / queries YouTube search for public instructional tutorials without requiring an extra API key
+async function searchYouTubeVideos(query) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  try {
+    const res = await fetch('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Cookie': 'CONSENT=YES+cb'
+      }
+    });
+    const html = await res.text();
+    const m = html.match(/var ytInitialData = ({.*?});<\/script>/) || html.match(/window\["ytInitialData"\] = ({.*?});/);
+    if (!m) return [];
+    const data = JSON.parse(m[1]);
+    const contents = data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
+    let items = [];
+    for (const c of contents) {
+      if (c.itemSectionRenderer?.contents) { items = c.itemSectionRenderer.contents; break; }
+    }
+    const videos = [];
+    for (const it of items) {
+      const v = it.videoRenderer;
+      if (v?.videoId && v.title?.runs?.[0]?.text) {
+        videos.push({
+          id: v.videoId,
+          url: `https://www.youtube.com/watch?v=${v.videoId}`,
+          title: v.title.runs.map(r => r.text).join(''),
+          channel: v.ownerText?.runs?.[0]?.text || '',
+          duration: v.lengthText?.simpleText || ''
+        });
+        if (videos.length >= 4) break;
+      }
+    }
+    return videos;
+  } catch (e) {
+    console.warn('YouTube search fetch failed:', e.message);
+    return [];
+  }
+}
 
 // ---------- API ----------
 async function api(req, res, url) {
@@ -184,6 +226,33 @@ async function api(req, res, url) {
     return json(res, { ok: true });
   }
 
+  if (route === 'GET youtube') {
+    need(req, 1);
+    const q = url.searchParams.get('q') || '';
+    const videos = await searchYouTubeVideos(q);
+    return json(res, { videos });
+  }
+
+  if (route === 'GET station-signal') { // Server-Sent Events stream for andon station lights and plant displays
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache',
+      'connection': 'keep-alive'
+    });
+    res.write('data: {"status":"ready","t":"' + now() + '"}\n\n');
+    const listener = signal => res.write(`data: ${JSON.stringify(signal)}\n\n`);
+    stationListeners.add(listener);
+    req.on('close', () => stationListeners.delete(listener));
+    return;
+  }
+
+  if (route === 'GET export.json') { // Robot demonstration dataset export
+    need(req, 2);
+    const demoData = await exportRobotDemo();
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="ustaad-robot-demonstrations-${now().slice(0, 10)}.json"` });
+    return res.end(JSON.stringify(demoData, null, 2));
+  }
+
   if (route === 'POST pilot') { // public: the website's "Request a pilot" form
     const t = Date.now(); pilotPosts = pilotPosts.filter(x => t - x < 3600e3);
     if (pilotPosts.length >= 30) throw new HttpError(429, 'Too many requests right now. Please try again in a little while.');
@@ -242,6 +311,14 @@ const server = http.createServer(async (req, res) => {
       need(req, 1);
       const jpeg = await getFrame(f[1], +f[2]);
       if (!jpeg) throw new HttpError(404, 'Not found');
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
+      return res.end(jpeg);
+    }
+    const rf = /^\/api\/runs\/([0-9a-f-]{36})\/frames\/(\d{1,3})\.jpg$/.exec(url.pathname);
+    if (rf) {
+      need(req, 1);
+      const jpeg = await getRunFrame(rf[1], +rf[2]);
+      if (!jpeg) throw new HttpError(404, 'Frame not found');
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
       return res.end(jpeg);
     }

@@ -72,13 +72,112 @@ const askUser = (box, q) => new Promise(resolve => {
   box.querySelectorAll('button').forEach(b => b.onclick = () => { box.hidden = true; resolve(b.dataset.k); });
 });
 
+// ---------- earcon chimes & haptics ----------
+// Instant audio and vibration cues for noisy shop floors when looking away from the screen.
+function playEarcon(kind) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    if (kind === 'step' || kind === 'complete') {
+      // Pleasant rising two-tone chime (587 Hz D5 -> 880 Hz A5)
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.setValueAtTime(880, now + 0.1);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'complete' ? 0.45 : 0.3));
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 0.45);
+      navigator.vibrate?.([60, 40, 90]);
+    } else if (kind === 'error') {
+      // Low dual warning buzzer (220 Hz A3 -> 180 Hz)
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.setValueAtTime(175, now + 0.12);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 0.35);
+      navigator.vibrate?.([150, 60, 150]);
+    }
+    setTimeout(() => ctx.close().catch(() => {}), 600);
+  } catch {}
+}
+
+// ---------- QR generator & camera scanner ----------
+function renderQrSvg(url, dim = 200) {
+  try {
+    if (typeof qrcode === 'undefined') return '';
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    return qr.createSvgTag(5, 8); // cell size, margin
+  } catch (e) {
+    return `<p class="muted small">${esc(url)}</p>`;
+  }
+}
+
+// Scans for QR code using device camera via native BarcodeDetector or returns null if unsupported
+async function startQrScanner(onDetected, onCancel) {
+  if (!('BarcodeDetector' in window)) {
+    const manual = prompt('Enter or paste QR code link / Task ID:');
+    if (manual) onDetected(manual);
+    else onCancel?.();
+    return;
+  }
+  const modal = document.createElement('div');
+  modal.className = 'qr-modal';
+  modal.innerHTML = `<h2>Scan Station QR</h2><p class="muted small" style="margin-bottom:12px;color:#eee">Point camera at the station code</p>
+    <div style="position:relative;display:grid;place-items:center"><video autoplay playsinline muted></video><div class="qr-reticle"></div></div>
+    <button class="btn sm" id="closeQr" style="margin-top:16px">Cancel</button>`;
+  document.body.appendChild(modal);
+
+  const video = modal.querySelector('video'), closeBtn = modal.querySelector('#closeQr');
+  let stream, stopped = false;
+  const detector = new BarcodeDetector({ formats: ['qr_code'] });
+
+  const stop = () => {
+    stopped = true;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    modal.remove();
+  };
+  closeBtn.onclick = () => { stop(); onCancel?.(); };
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = stream;
+    await new Promise(res => { video.onloadedmetadata = () => res(video.play()); });
+
+    const loop = async () => {
+      if (stopped) return;
+      try {
+        const codes = await detector.detect(video);
+        if (codes.length > 0) {
+          playEarcon('step');
+          stop();
+          return onDetected(codes[0].rawValue);
+        }
+      } catch {}
+      requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (err) {
+    stop();
+    alert('Camera access denied or unavailable: ' + err.message);
+    onCancel?.();
+  }
+}
+
 // ---------- router ----------
 async function route() {
   cleanup?.(); cleanup = null;
   try { S = await api('state'); } catch (e) { app.innerHTML = `<div class="page"><p class="boot">Cannot reach the Ustaad server. ${esc(e.message)}</p></div>`; return; }
   if (!S.level) return codeForm('Enter the access code', 'Ask your supervisor for the code for this plant.', 'Open');
-  const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
-  ({ capture, p: procedure, train, supervisor }[name] || home)(arg);
+  const [hashPath, hashQuery] = location.hash.replace(/^#\/?/, '').split('?');
+  const [name, arg] = hashPath.split('/');
+  const qParams = new URLSearchParams(hashQuery || location.search);
+  ({ capture, p: procedure, train, supervisor }[name] || home)(arg, qParams);
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -123,8 +222,15 @@ function capture() {
       <div><label for="title">Task name</label><input type="text" id="title" maxlength="120" placeholder="e.g. Crimping the 6-pin connector"></div>
       <label class="drop"><input type="file" id="video" accept="video/*" capture="environment">
         <strong id="picked">Record or choose a video</strong><span class="muted small">Do the task at normal speed and say what you are doing, in any language. Keep it under 5 minutes.</span></label>
-      <div><label for="yt">Or paste a YouTube link</label><input type="text" id="yt" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
-        <p class="muted small" style="margin-top:6px">The video must be public. Gemini watches it on YouTube, so step pictures are not added.</p></div>
+      <div>
+        <label for="yt">Or find a YouTube video</label>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="yt" inputmode="url" autocomplete="off" placeholder="Paste link or type to search YouTube…">
+          <button type="button" class="btn sm line" id="btnYtSearch" style="flex:none">Search</button>
+        </div>
+        <div id="ytBox" class="yt-results" hidden></div>
+        <p class="muted small" style="margin-top:6px">The video must be public. Gemini watches it on YouTube, so step pictures are not added.</p>
+      </div>
       <fieldset class="models" id="models"><legend>Gemini models to try</legend><p class="muted small">Loading models…</p></fieldset>
       <button class="btn primary block">Build the procedure</button>
     </form>
@@ -173,6 +279,40 @@ function capture() {
 
   $('#video').onchange = e => { const f = e.target.files[0]; if (f) { $('#picked').textContent = `${f.name} (${(f.size / 1e6).toFixed(0)} MB)`; $('#yt').value = ''; } };
   $('#yt').oninput = () => { if ($('#yt').value.trim() && $('#video').files[0]) { $('#video').value = ''; $('#picked').textContent = 'Record or choose a video'; } };
+
+  const btnYt = $('#btnYtSearch');
+  if (btnYt) btnYt.onclick = async () => {
+    const q = $('#yt').value.trim() || $('#title').value.trim();
+    if (!q) return $('#yt').focus();
+    btnYt.disabled = true; btnYt.textContent = 'Searching…';
+    const box = $('#ytBox');
+    try {
+      const { videos } = await api(`youtube?q=${encodeURIComponent(q)}`);
+      if (!videos || !videos.length) {
+        box.hidden = false;
+        box.innerHTML = '<p class="muted small">No YouTube results found for that search.</p>';
+      } else {
+        box.hidden = false;
+        box.innerHTML = videos.map(v => `
+          <div class="yt-item" data-url="${esc(v.url)}" data-title="${esc(v.title)}">
+            <img class="yt-thumb" src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="" loading="lazy">
+            <div><div class="yt-title">${esc(v.title)}</div><div class="yt-channel">${esc(v.channel)}${v.duration ? ' · ' + esc(v.duration) : ''}</div></div>
+            <button type="button" class="btn sm line" style="min-height:32px;padding:0 8px;font-size:12px">Pick</button>
+          </div>`).join('');
+        box.querySelectorAll('.yt-item').forEach(el => el.onclick = () => {
+          $('#yt').value = el.dataset.url;
+          if (!$('#title').value.trim()) $('#title').value = el.dataset.title;
+          $('#video').value = ''; $('#picked').textContent = 'Record or choose a video';
+          box.hidden = true;
+        });
+      }
+    } catch (e) {
+      box.hidden = false;
+      box.innerHTML = `<p class="notice bad small">${esc(e.message)}</p>`;
+    } finally {
+      btnYt.disabled = false; btnYt.textContent = 'Search';
+    }
+  };
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const file = $('#video').files[0], link = $('#yt').value.trim(), stage = t => { $('#stage').textContent = t; }, bar = f => { $('#work .bar i').style.width = `${Math.round(f * 100)}%`; };
@@ -258,7 +398,18 @@ async function procedure(id) {
       <div class="card stack"><div><label>Safety gear</label><div class="chips">${p.safety_gear.length ? p.safety_gear.map(g => `<span class="chip info">${esc(g)}</span>`).join('') : '<span class="muted">None listed</span>'}</div></div>
         ${p.model ? `<p class="small muted">Written by ${esc(p.model)}</p>` : ''}
         ${p.source ? `<p class="small muted">Written from <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">this YouTube video ↗</a></p>` : ''}
-        <a class="btn primary block" href="#/train/${p.id}">Coach someone on this</a></div>
+        <a class="btn primary block" href="#/train/${p.id}">Coach someone on this</a>
+        <div class="qr-card-wrap" id="stationCard">
+          <p class="mono-label">Station QR Card</p>
+          <strong style="margin-top:4px">${esc(p.title)}</strong>
+          <div id="qrOutput" style="display:grid;place-items:center;margin:10px 0">${renderQrSvg(location.origin + '/app#/train?proc=' + p.id)}</div>
+          <p class="small muted">Scan with any phone camera to start training on this station</p>
+          <div style="display:flex;gap:8px;margin-top:10px;width:100%">
+            <button class="btn sm line grow" onclick="window.print()">Print Station QR</button>
+            <button class="btn sm line" onclick="navigator.clipboard?.writeText('${esc(location.origin + '/app#/train?proc=' + p.id)}');this.textContent='Copied!';">Copy Link</button>
+          </div>
+        </div>
+      </div>
       <div class="card"><h2>${p.steps.length} steps</h2><ol class="steps">${p.steps.map((s, i) => `<li>
         ${p.frames[i] ? `<img class="shot" src="/frames/${p.id}/${i + 1}.jpg" alt="Step ${i + 1} key frame" loading="lazy">` : '<div class="shot none"></div>'}
         <div><h3>${esc(s.instruction)}</h3>
@@ -272,22 +423,54 @@ async function procedure(id) {
 }
 
 // ---------- 2. train ----------
-function train(preselect) {
+function train(preselect, qParams = new URLSearchParams()) {
   const ready = S.procedures.filter(p => p.status === 'ready');
-  let lang = store.get('lang') || 'hi', sel = ready.some(p => p.id === preselect) ? preselect : '', query = '', userPicked = !!sel;
+  // Allow station QR / link overrides: ?proc=PROC_ID&lang=LANG&worker=NAME
+  const queryProc = qParams.get('proc') || preselect;
+  const queryLang = qParams.get('lang');
+  const queryWorker = qParams.get('worker');
+  if (queryLang && NATIVE[queryLang]) store.set('lang', queryLang);
+  if (queryWorker) store.set('worker', queryWorker);
+
+  let lang = store.get('lang') || 'hi', sel = ready.some(p => p.id === queryProc) ? queryProc : '', query = '', userPicked = !!sel;
   const draw = () => {
     const t = T[lang], name = $('#name')?.value ?? store.get('worker');
     app.innerHTML = shell(t.start, `${keyNotice()}${ready.length ? `
       <form class="card stack" id="f">
         <div><label>${t.lang}</label><div class="langs">${Object.keys(NATIVE).map(l => `<button type="button" data-l="${l}" aria-pressed="${l === lang}">${NATIVE[l]}</button>`).join('')}</div></div>
-        <div><label for="tq">${t.task}</label><input type="search" id="tq" placeholder="${esc(t.search)}" autocomplete="off" value="${esc(query)}">
-          <div class="pick" id="tres" role="listbox" aria-label="${esc(t.task)}"></div></div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <label for="tq" style="margin:0">${t.task}</label>
+            <button type="button" class="btn sm" id="btnScanQr" style="min-height:34px;padding:0 10px;font-size:13px">📷 Scan QR</button>
+          </div>
+          <input type="search" id="tq" placeholder="${esc(t.search)}" autocomplete="off" value="${esc(query)}">
+          <div class="pick" id="tres" role="listbox" aria-label="${esc(t.task)}"></div>
+        </div>
         <div><label for="name">${t.name}</label><input type="text" id="name" list="workers" maxlength="80" required autocomplete="off" value="${esc(name)}">
           <datalist id="workers">${S.workers.map(w => `<option value="${esc(w)}">`).join('')}</datalist></div>
         <p class="notice bad" id="err" hidden></p>
         <button class="btn primary block" id="go">${t.start}</button>
       </form>` : `<div class="card stack"><p>No task has been filmed yet.</p><a class="btn primary block" href="#/capture">Film a task</a></div>`}`);
     app.querySelectorAll('.langs button').forEach(b => b.onclick = () => { lang = b.dataset.l; store.set('lang', lang); draw(); });
+    const btnScan = $('#btnScanQr');
+    if (btnScan) btnScan.onclick = () => {
+      startQrScanner(code => {
+        // Parse raw QR data: could be a full URL like .../app#/train?proc=ID&lang=LANG or just an ID
+        try {
+          const urlMatch = code.match(/proc=([^&]+)/);
+          const langMatch = code.match(/lang=([^&]+)/);
+          const targetId = urlMatch ? decodeURIComponent(urlMatch[1]) : code.trim();
+          if (langMatch && NATIVE[langMatch[1]]) { lang = langMatch[1]; store.set('lang', lang); }
+          if (targetId && ready.some(p => p.id === targetId)) {
+            sel = targetId; userPicked = true; draw();
+          } else {
+            alert('Scanned code did not match any active task in this plant.');
+          }
+        } catch {
+          alert('Could not parse QR code: ' + code);
+        }
+      });
+    };
     // Up to 8 matching tasks as choices. While searching, the best match is picked unless the person picks another.
     if ($('#tq')) wireSearch($('#tq'), () => lang, (r, q) => {
       query = q;
@@ -400,8 +583,14 @@ async function coach({ ctx, stream, proc, runId, lang }) {
     if (m.type === 'interrupted') { hush(); captionDone = true; }
     if (m.type === 'status') caption.textContent = t.connecting;
     if (m.type === 'guided') { guided = true; cur = m.cur; drawProgress(); drawStep(cur); $('.c-guided').hidden = false; sayStep(cur); }
-    if (m.type === 'step' || m.type === 'complete') { cur = m.cur; flash('good'); drawProgress(); clearTimeout(showTimer); if (cur < n) { drawStep(cur); if (guided) sayStep(cur); } }
-    if (m.type === 'error') { errors++; flash('bad'); drawProgress(); navigator.vibrate?.(200); if (guided) sayStep(cur); }
+    if (m.type === 'step' || m.type === 'complete') {
+      cur = m.cur; flash('good'); playEarcon(m.type); drawProgress(); clearTimeout(showTimer);
+      if (cur < n) { drawStep(cur); if (guided) sayStep(cur); }
+    }
+    if (m.type === 'error') {
+      errors++; flash('bad'); playEarcon('error'); drawProgress();
+      if (guided) sayStep(cur);
+    }
     if (m.type === 'card') { drawStep(m.step - 1); clearTimeout(showTimer); showTimer = setTimeout(() => shown !== cur && cur < n && drawStep(cur), 10000); }
     if (m.type === 'complete') {
       finished = true;
@@ -486,7 +675,11 @@ async function supervisor() {
       ${d.runs.slice(0, 30).map(r => `<tr><td class="name">${esc(r.worker)}</td><td>${esc(r.proc_title ?? 'Deleted')}</td><td>${date(r.started)}</td><td>${r.cur}</td><td>${r.errors}</td>
         <td>${r.signed_by ? `<span class="chip good">Signed: ${esc(r.signed_by)}</span>` : r.completed ? '<span class="chip wait">Completed</span>' : r.ended ? '<span class="chip">Stopped</span>' : '<span class="chip info">In progress</span>'}${r.guided ? ' <span class="chip">Guided</span>' : ''}</td></tr>`).join('')}
       </table></div>` : '<p class="muted">Nothing yet.</p>'}
-      <p style="margin-top:14px"><a class="btn" href="/api/export.csv" download>Export training records (CSV)</a></p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <a class="btn" href="/api/export.csv" download>Export training records (CSV)</a>
+        <a class="btn line" href="/api/export.json" download>Export robot training data (JSON)</a>
+        <a class="btn line" href="/light.html" target="_blank">Open Station Andon Light ↗</a>
+      </div></div>
 
     <div class="card"><h2>Pilot requests from the website</h2>${d.leads.length ? d.leads.map(l => `<div class="row"><div class="grow">
       <strong>${esc(l.company)} · ${esc(l.name)}${l.role ? ` (${esc(l.role)})` : ''}</strong>
