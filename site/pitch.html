@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pitch · Ustaad</title>
+<meta name="description" content="Ustaad in three minutes: the problem, the product, how it uses Gemini, how it is built on Google Cloud, the business, and what is proven so far.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ustaad">
+<meta property="og:title" content="Ustaad: the 3-minute pitch">
+<meta property="og:description" content="A live AI coach for factory workers, in their own language, on an ordinary phone. Built on Gemini, Cloud Run and AlloyDB.">
+<meta name="theme-color" content="#E4570B">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script src="/assets/site.js?v=2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
+<link rel="stylesheet" href="/assets/site.css?v=2">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="stripe" aria-hidden="true"></div>
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico" aria-hidden="true"></span><span class="sr">Menu</span></button>
+    <nav id="site-nav" class="nav" aria-label="Main">
+      <a href="/how-it-works">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/pitch" aria-current="page">Pitch</a>
+      <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
+      <a class="btn primary" href="/pilot">Request a pilot</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+<section class="page-head dark grid-bg" aria-labelledby="page-title">
+  <div class="wrap">
+    <div class="pitch-grid">
+      <div>
+        <p class="crit rise"><b>K</b><span class="sr"> · </span>Key element</p>
+        <h1 id="page-title" class="rise" style="--d:1">Your best worker, coaching <em>every new hire.</em></h1>
+        <p class="lede rise" style="--d:2">Ustaad is a live AI coach for factory workers, on an ordinary phone. A senior operator films a task once. Then the phone watches each trainee and talks them through every step in their own language, and a supervisor signs off.</p>
+        <div class="cta-row rise" style="--d:3">
+          <a class="btn primary" href="/app">Open the live app <span class="arr" aria-hidden="true">→</span></a>
+          <a class="btn ghost" href="/pilot">Request a pilot</a>
+        </div>
+      </div>
+      <div class="loop-card rise" style="--d:3">
+        <p class="mono-label">The flow</p>
+        <ol class="loop" role="list">
+          <li><span class="loop-n" aria-hidden="true">1</span><div><b>Capture</b><span>A senior operator films the task once</span></div></li>
+          <li><span class="loop-n" aria-hidden="true">2</span><div><b>Coach</b><span>A phone at the station talks the trainee through it</span></div></li>
+          <li><span class="loop-n" aria-hidden="true">3</span><div><b>Certify</b><span>Every run logged, and a supervisor signs off</span></div></li>
+          <li><span class="loop-n" aria-hidden="true">4</span><div><b>Improve</b><span>Logged mistakes make the steps clearer</span></div></li>
+        </ol>
+        <p class="loop-back"><span aria-hidden="true">↺</span> The next trainee is coached with the clearer step.</p>
+      </div>
+    </div>
+    <div class="rubric rise" style="--d:4">
+      <p class="mono-label" id="rubric-label">Where each judging criterion is answered</p>
+      <nav class="anchors" aria-labelledby="rubric-label">
+        <a href="#significance"><b>S</b><span class="sr"> · </span>Significance</a>
+        <a href="#product"><b>Tools</b><span class="sr"> · </span>Showcase</a>
+        <a href="#ai"><b>A</b><span class="sr"> · </span>AI</a>
+        <a href="#google"><b>Tools</b><span class="sr"> · </span>Built on Google</a>
+        <a href="#innovation"><b>Innovation</b><span class="sr"> · </span>Why it’s a startup</a>
+        <a href="#uiux"><b>UI/UX</b><span class="sr"> · </span>Every role</a>
+        <a href="#potential"><b>P</b><span class="sr"> · </span>Potential</a>
+        <a href="#realistic"><b>R</b><span class="sr"> · </span>Realistic</a>
+        <a href="#ask"><b>K</b><span class="sr"> · </span>The ask</a>
+      </nav>
+    </div>
+  </div>
+</section>
+
+<section id="significance" class="sec paper" aria-labelledby="sig-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>S</b><span class="sr"> · </span>Significance</p>
+      <h2 id="sig-title">Most workers have never had vocational training.</h2>
+      <p class="lede">So plants teach new hires on the line, by shadowing or from a PDF. Neither works well for the person at the bench.</p>
+    </header>
+    <ul class="stats two" role="list">
+      <li class="stat reveal">
+        <p class="stat-num"><span data-count="58.9">58.9</span><span class="u">%</span></p>
+        <p>of workers aged 15 to 59 have had no vocational or technical training.</p>
+        <p class="src">Source: <a href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">PLFS 2025, via Business Today</a></p>
+      </li>
+      <li class="stat reveal" style="--d:1">
+        <p class="stat-num"><span class="u">₹</span><span data-count="15000">15,000</span></p>
+        <p>a month: what a factory worker earns on average. Training has to cost a small share of that.</p>
+        <p class="src">Source: <a href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">Business Today</a></p>
+      </li>
+    </ul>
+    <div class="today reveal">
+      <h3>Why shadowing and English PDFs fail new hires</h3>
+      <div class="today-grid">
+        <div class="today-card"><p class="mono-label">Option A</p><h4>Shadowing a senior worker for days</h4><p>Their output drops while they teach, and their shortcuts get passed on.</p></div>
+        <div class="today-card"><p class="mono-label">Option B</p><h4>An English PDF work instruction</h4><p>Written for the auditor, not for the person at the bench.</p></div>
+        <div class="today-card us"><p class="mono-label">With Ustaad</p><h4>The senior worker’s method, live at the station</h4><p>Filmed once, then coached step by step in the trainee’s own language.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="product" class="sec white" aria-labelledby="prod-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>Tools</b><span class="sr"> · </span>Showcase</p>
+      <h2 id="prod-title">Capture. Coach. Certify. Improve.</h2>
+      <p class="lede">One filmed demonstration becomes a step-by-step procedure, a live coach at the station, a signed training record, and a clearer procedure next time.</p>
+    </header>
+    <ol class="prod-grid" role="list">
+      <li class="prod reveal">
+        <p class="num">01 / Capture</p>
+        <h3>Film a task once.</h3>
+        <p>A senior operator does the job and explains it in any language, or pastes a public YouTube link. Gemini 3.8 Flash writes the procedure, usually in a minute or two.</p>
+        <ul class="ticks">
+          <li>Steps with tools, a quality check, a safety warning and what “done right” looks like</li>
+          <li>A key picture for each step of an uploaded video</li>
+          <li>The person picks which Gemini models to try, best first, and is asked before a switch</li>
+          <li>Search finds a task by name, tool or step, typos and all, in any language it has been translated into</li>
+        </ul>
+      </li>
+      <li class="prod reveal" style="--d:1">
+        <p class="num">02 / Coach</p>
+        <h3>A phone on a stand talks them through it.</h3>
+        <p>Gemini Live hears the trainee, sees one camera picture a second and speaks Hindi, Tamil, Marathi, Telugu, Bengali or English.</p>
+        <ul class="ticks">
+          <li>Steps count only in order, and only when a second model agrees the newest picture shows the step done</li>
+          <li>Captions, a chime and a vibration on each step; the screen stays on</li>
+          <li><span class="new">New</span> Station QR card: scan it and that task opens, ready to coach</li>
+          <li><span class="new">New</span> Station light on a tablet or TV: amber, green, or red with the reason</li>
+          <li><span class="new">New</span> Guided mode: if Gemini can’t be reached, the phone reads each step aloud and the trainee taps Step done or Mistake</li>
+        </ul>
+      </li>
+      <li class="prod reveal">
+        <p class="num">03 / Certify</p>
+        <h3>A person signs it off.</h3>
+        <p>Every run is logged step by step. A supervisor signs off; the AI never certifies anyone.</p>
+        <ul class="ticks">
+          <li>Skill matrix, and the steps that cause the most mistakes</li>
+          <li>CSV export for ISO 9001 and IATF 16949 audits</li>
+          <li>Guided runs are marked Guided, on screen and in the CSV</li>
+          <li><span class="new">New</span> Robot demonstration data: completed runs as step-labelled JSON</li>
+        </ul>
+      </li>
+      <li class="prod reveal" style="--d:1">
+        <div class="prod-top"><p class="num">04 / Improve</p><span class="new">New</span></div>
+        <h3>Mistakes make the procedure clearer.</h3>
+        <p>For a step that keeps causing mistakes, Gemini suggests clearer wording from the logged mistakes, in about 1.3 seconds.</p>
+        <ul class="ticks">
+          <li>The supervisor edits and approves the new wording</li>
+          <li>The procedure gets a new version, with the change on record</li>
+          <li>Translations are redone in the background</li>
+          <li>The screen shows mistakes per run before and after the change</li>
+        </ul>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="ai" class="sec dark" aria-labelledby="ai-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>A</b><span class="sr"> · </span>AI</p>
+      <h2 id="ai-title">Five jobs for Gemini. Three layers of trust.</h2>
+      <p class="lede">Gemini does the seeing, speaking, writing and translating. Whether a step counts is decided by our code, a second model and a person.</p>
+    </header>
+    <div class="split blk">
+      <div class="reveal">
+        <h3 class="sub-h">The five AI jobs</h3>
+        <ol class="station-list" role="list">
+          <li><b>Write the procedure</b><span>From a filmed task or a YouTube link: steps, tools, checks, safety warnings and key pictures.<em class="model">Gemini 3.8 Flash</em></span></li>
+          <li><b>Coach, live</b><span>Hears the trainee, sees one picture a second, speaks six languages, and calls the app’s functions to confirm a step, flag a mistake or show a step card.<em class="model">Gemini 3.8 Live</em></span></li>
+          <li><b>Check the picture</b><span>Before a step counts, a second model must agree the newest picture shows it done.<em class="model">Gemini 3.8 Flash, falling back to 3.5 Flash-Lite</em></span></li>
+          <li><b>Translate</b><span>Each procedure into six languages, in about 2 to 5 seconds.<em class="model">Gemini 3.5 Flash-Lite</em></span></li>
+          <li><b>Reword a step</b><span>Clearer wording from the logged mistakes, in about 1.3 seconds, for a supervisor to approve.<em class="model">Gemini 3.5 Flash-Lite</em></span></li>
+        </ol>
+        <p class="ai-note">When a model is overloaded, slow or out of quota, a backup chain takes over, and the person is asked before a switch.</p>
+      </div>
+      <div class="reveal" style="--d:1">
+        <h3 class="sub-h">Three layers of trust</h3>
+        <ol class="layers" role="list">
+          <li><span class="mono-label">Layer 1 · Our code</span><b>Steps count only in order.</b><span>If the coach confirms a step out of order, the app does not accept it.</span></li>
+          <li><span class="mono-label">Layer 2 · A second model</span><b>The picture must show it done.</b><span>A second model must agree on the newest camera picture. In testing it refused “safety glasses are on” from a diagram.</span></li>
+          <li><span class="mono-label">Layer 3 · A supervisor</span><b>A person signs off.</b><span>The AI never certifies anyone.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="blk">
+      <h3 class="sub-h reveal">If the model drifts, or can’t be reached</h3>
+      <ul class="guards" role="list">
+        <li class="catch reveal"><b>Off-task guard</b><span>Cuts off any reply in the wrong script or in chat-style text before the trainee hears the rest, and reminds the model of its language.</span></li>
+        <li class="catch reveal" style="--d:1"><b>Guided mode</b><span>If Gemini can’t be reached, the phone reads each step aloud and the trainee taps Step done or Mistake. Those runs are marked Guided for the supervisor and in the CSV.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="google" class="sec paper" aria-labelledby="g-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>Tools</b><span class="sr"> · </span>Built on Google</p>
+      <h2 id="g-title">Built on Google, from the API key to the database.</h2>
+      <p class="lede">Phones talk only to our server on Cloud Run. The server talks to three Gemini models and keeps every record in AlloyDB. The Gemini key never reaches a phone.</p>
+    </header>
+    <figure class="arch dark reveal" id="arch">
+      <div class="arch-map">
+        <div class="node n-phone">
+          <p class="mono-label">At the station</p>
+          <p class="node-h">A phone in Chrome</p>
+          <p>An ordinary Android phone: camera, microphone and speaker. Added to the home screen, no app store.</p>
+        </div>
+        <div class="wire w-a"><span class="wire-lines" aria-hidden="true"><i></i><i></i></span><span class="wire-t"><span class="sr">Between the phone and the server: </span>Voice and 1 picture a second</span></div>
+        <div class="node n-server">
+          <p class="mono-label">Cloud Run · Mumbai</p>
+          <p class="node-h">Ustaad server</p>
+          <p>Runs in asia-south1. Holds the Gemini key and accepts steps only in order.</p>
+        </div>
+        <div class="wire w-b"><span class="wire-lines" aria-hidden="true"><i></i><i></i></span><span class="wire-t"><span class="sr">Between the server and Gemini: </span>Gemini API</span></div>
+        <div class="n-models">
+          <p class="mono-label">Gemini · key from Google AI Studio</p>
+          <ul role="list">
+            <li class="node"><b>Gemini 3.8 Live</b><span>The live coach: hears, sees, speaks</span></li>
+            <li class="node"><b>Gemini 3.8 Flash</b><span>Writes procedures, checks pictures</span></li>
+            <li class="node"><b>Gemini 3.5 Flash-Lite</b><span>Translates, rewords, fallback and backup</span></li>
+          </ul>
+        </div>
+        <div class="wire w-c"><span class="wire-lines" aria-hidden="true"><i></i><i></i></span><span class="wire-t"><span class="sr">Between the server and the database: </span>Runs, procedures, sign-offs</span></div>
+        <div class="node n-db">
+          <p class="mono-label">The server’s database</p>
+          <p class="node-h">AlloyDB for PostgreSQL</p>
+          <p>Express edition, in Singapore today through the AlloyDB Auth Proxy. Production pilots move to Mumbai.</p>
+        </div>
+      </div>
+      <figcaption>
+        <span>How a coached run travels: phone, server, Gemini, and back.</span>
+        <button class="pause" type="button" aria-pressed="false" data-pause="#arch">Pause</button>
+      </figcaption>
+    </figure>
+    <div class="split blk">
+      <div class="reveal">
+        <h3 class="sub-h">Google tools we used</h3>
+        <ul class="ticks">
+          <li><b>Google AI Studio</b><span>The Gemini API key, kept on the server.</span></li>
+          <li><b>Gemini 3.8 Flash</b><span>Writes procedures from video and checks the camera picture.</span></li>
+          <li><b>Gemini Live API (3.8 Live)</b><span>The live coach: voice in, one picture a second, voice and function calls out.</span></li>
+          <li><b>Gemini 3.5 Flash-Lite</b><span>Second-check fallback, translations in about 2 to 5 seconds, rewording, and backup when bigger models are busy.</span></li>
+          <li><b>Cloud Run</b><span>Runs the Ustaad server in Mumbai (asia-south1).</span></li>
+          <li><b>AlloyDB for PostgreSQL</b><span>Express edition, in Singapore today because Express isn’t offered in India, through Google’s AlloyDB Auth Proxy.</span></li>
+          <li><b>Cloud Build and Artifact Registry</b><span>Build and store the server image.</span></li>
+          <li><b>Agent Skills</b><span>A project skill with safety, records and secrets rules for coding agents.</span></li>
+        </ul>
+      </div>
+      <div class="reveal" style="--d:1">
+        <h3 class="sub-h">How we navigated</h3>
+        <ol class="fixes" role="list">
+          <li><p><span class="sr">Problem: </span>Gemini Live returned 404 on the SDK’s default endpoint.</p><p><span class="sr">Fix: </span>We pinned the v1beta endpoint.</p></li>
+          <li><p><span class="sr">Problem: </span>Live models don’t react to video alone.</p><p><span class="sr">Fix: </span>After a few seconds of quiet, the app sends a silent “camera check”.</p></li>
+          <li><p><span class="sr">Problem: </span>The coach confirmed steps from pictures that didn’t show them.</p><p><span class="sr">Fix: </span>A second model must agree on the newest picture.</p></li>
+          <li><p><span class="sr">Problem: </span>Models overloaded, slow or out of quota.</p><p><span class="sr">Fix: </span>A backup chain, and the person is asked before a switch.</p></li>
+          <li><p><span class="sr">Problem: </span>Gemini down in the middle of a training run.</p><p><span class="sr">Fix: </span>Guided mode.</p></li>
+          <li><p><span class="sr">Problem: </span>The coach drifted into another language or chat-style text.</p><p><span class="sr">Fix: </span>The off-task guard, plus language reminders. It caught a stray Chinese word in testing.</p></li>
+          <li><p><span class="sr">Problem: </span>AlloyDB Express isn’t offered in India.</p><p><span class="sr">Fix: </span>Singapore for now, through the Auth Proxy. Mumbai for production.</p></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="innovation" class="sec dark" aria-labelledby="inn-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>Innovation</b><span class="sr"> · </span>Why it’s a startup</p>
+      <h2 id="inn-title">What’s new, and why it’s a company, not a feature.</h2>
+    </header>
+    <ul class="why-grid" role="list">
+      <li class="why reveal">
+        <span class="why-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <h3>Corrects during the task</h3>
+        <p>Videos and PDFs teach before the work starts. Ustaad watches the work and speaks up while the part is still in hand.</p>
+      </li>
+      <li class="why reveal" style="--d:1">
+        <span class="why-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg></span>
+        <h3>One demonstration per task</h3>
+        <p>No vision model to train for each station. One video of the best operator writes the procedure and coaches it.</p>
+      </li>
+      <li class="why reveal">
+        <span class="why-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></span>
+        <h3>Procedures that improve themselves</h3>
+        <p>Every logged mistake points at a step. Gemini suggests clearer wording, a supervisor approves it, and the screen shows mistakes per run before and after.</p>
+      </li>
+      <li class="why reveal" style="--d:1">
+        <span class="why-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/></svg></span>
+        <h3>Fits the shop floor</h3>
+        <p>A QR card on the workstation opens the task, so nobody types on a greasy screen. A station light shows amber, green or red to the whole line.</p>
+      </li>
+    </ul>
+    <div class="split blk">
+      <div class="reveal">
+        <h3 class="sub-h">The data flywheel</h3>
+        <p class="sub-p">Every coached run makes the plant’s procedures better, and a person approves each change.</p>
+        <div class="loop-card">
+          <ol class="loop" role="list">
+            <li><span class="loop-n" aria-hidden="true">1</span><div><b>Coach</b><span>Every step and every mistake is logged</span></div></li>
+            <li><span class="loop-n" aria-hidden="true">2</span><div><b>Spot</b><span>The steps with the most mistakes top the supervisor’s list</span></div></li>
+            <li><span class="loop-n" aria-hidden="true">3</span><div><b>Reword</b><span>Gemini suggests clearer wording; the supervisor approves a new version</span></div></li>
+            <li><span class="loop-n" aria-hidden="true">4</span><div><b>Measure</b><span>Mistakes per run, before and after the change</span></div></li>
+          </ol>
+          <p class="loop-back"><span aria-hidden="true">↺</span> Translations are redone, and the next trainee gets the clearer step.</p>
+        </div>
+      </div>
+      <div class="reveal" style="--d:1">
+        <h3 class="sub-h">Robot demonstration data</h3>
+        <p class="sub-p">Supervisors export completed runs as step-labelled demonstrations in JSON. Workers appear only as a keyed pseudonym. It is step-level data, not arm trajectories; Ustaad does not control robots.</p>
+        <div class="snip snip-dark" role="img" aria-label="Illustration with sample data: an excerpt of one exported demonstration in JSON. It has the task, the procedure version, a pseudonymous worker ID, the language, how the steps were verified, the supervisor sign-off, one corrected mistake, and step 2 with its instruction, tools, safety warning, time taken and a confirmed camera picture.">
+<pre class="code">{
+  <span class="k">"task_title"</span>: "Crimp 6-pin connector",
+  <span class="k">"procedure_version"</span>: 3,
+  <span class="k">"worker_anonymized_id"</span>: "9c41e07b2d5a",
+  <span class="k">"language"</span>: "hi",
+  <span class="k">"verified_by"</span>: "multimodal_gemini_camera",
+  <span class="k">"supervisor_signed_off"</span>: true,
+  <span class="k">"errors_corrected"</span>: [
+    { <span class="k">"step"</span>: 1, <span class="k">"detail"</span>: "Safety glasses not on" }
+  ],
+  <span class="k">"trajectory_steps"</span>: [{
+    <span class="k">"step_number"</span>: 2,
+    <span class="k">"instruction"</span>: "Strip 5 mm of insulation",
+    <span class="k">"tools"</span>: ["wire stripper"],
+    <span class="k">"safety_warning"</span>: "Keep fingers clear of the blade",
+    <span class="k">"duration_seconds"</span>: 14,
+    <span class="k">"has_verified_camera_picture"</span>: true
+  }]
+}</pre>
+          <p class="sample">Excerpt · sample data</p>
+        </div>
+      </div>
+    </div>
+    <div class="blk reveal">
+      <h3 class="sub-h">Why it’s a business, not a feature</h3>
+      <ul class="ticks biz">
+        <li><b>It runs a whole workflow</b><span>Capture, coach, certify and improve, ending in the records a plant needs for ISO 9001 and IATF 16949 audits.</span></li>
+        <li><b>It gets better with use</b><span>Every run sharpens the plant’s own procedures, and the same runs become demonstration data.</span></li>
+        <li><b>It is priced per active worker</b><span>₹249 a month, so revenue follows the plant’s hiring, plus an onboarding package that films the first 20 procedures.</span></li>
+        <li><b>It doesn’t depend on one model</b><span>Models are picked best first with a backup chain, and guided mode keeps training going when Gemini can’t be reached.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="uiux" class="sec paper" aria-labelledby="ux-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>UI/UX</b><span class="sr"> · </span>Every role</p>
+      <h2 id="ux-title">Easy for everyone at the station.</h2>
+      <p class="lede">Each screen is built for the person using it, with their hands full and the line running.</p>
+    </header>
+    <ul class="who-grid four" role="list">
+      <li class="who reveal">
+        <p class="mono-label">Trainee</p>
+        <h3>Hands stay on the work.</h3>
+        <ul class="ticks">
+          <li>Hears each step in their own language, with captions</li>
+          <li>A chime and a vibration when a step counts; the screen stays on</li>
+          <li>Asks questions out loud instead of touching the screen</li>
+          <li>Scans the station’s QR card to start, with nothing to type</li>
+        </ul>
+      </li>
+      <li class="who reveal" style="--d:1">
+        <p class="mono-label">Senior operator</p>
+        <h3>Explains it once, their way.</h3>
+        <ul class="ticks">
+          <li>Films the task while explaining it in any language, or pastes a YouTube link</li>
+          <li>Gets a written procedure, usually in a minute or two</li>
+          <li>Picks the Gemini models to try, and is asked before a switch</li>
+        </ul>
+      </li>
+      <li class="who reveal">
+        <p class="mono-label">Supervisor</p>
+        <h3>Signs off and fixes from one screen.</h3>
+        <ul class="ticks">
+          <li>Runs awaiting sign-off, and the skill matrix</li>
+          <li>The steps that cause mistakes, with clearer wording to edit and approve</li>
+          <li>Guided runs marked, so it’s clear no camera check confirmed them</li>
+          <li>CSV for audits, JSON for robot data</li>
+        </ul>
+      </li>
+      <li class="who reveal" style="--d:1">
+        <p class="mono-label">Station light</p>
+        <h3>Readable from across the line.</h3>
+        <div class="light-panel dark" id="light">
+          <div class="light" aria-hidden="true">
+            <span class="light-orb"></span>
+            <div class="light-txt">
+              <p class="l1"><b>Step 2 of 5</b><span>In progress</span></p>
+              <p class="l2"><b>Step 2 confirmed</b><span>Strip 5 mm of insulation</span></p>
+              <p class="l3"><b>Advisory hold</b><span>⚠ Safety glasses not on</span></p>
+              <p class="l4"><b>Station ready</b><span>Waiting for the next trainee</span></p>
+            </div>
+          </div>
+          <button class="pause" type="button" aria-pressed="false" data-pause="#light">Pause</button>
+        </div>
+        <ul class="ticks">
+          <li>Amber while a step is in progress, green when it is confirmed</li>
+          <li>Red with the reason when the coach logs a mistake, and ready again when the run stops</li>
+          <li>Runs in the browser on a tablet or TV at the station</li>
+          <li>Advice only: the plant’s own safety system decides whether anything stops</li>
+        </ul>
+      </li>
+    </ul>
+    <p class="note-line reveal">Everything runs in Chrome on an ordinary Android phone. Add it to the home screen; there is no app store step.</p>
+  </div>
+</section>
+
+<section id="potential" class="sec white" aria-labelledby="p-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>P</b><span class="sr"> · </span>Potential</p>
+      <h2 id="p-title">Priced per worker. Sold to the plant head.</h2>
+    </header>
+    <div class="split blk">
+      <div class="reveal">
+        <p class="stat-num"><span class="u">₹</span>249</p>
+        <p class="sub-p">per active worker per month, after a pilot of about 30 days.</p>
+        <p class="p-share">That is about 1.7% of the roughly ₹15,000 a factory worker earns in a month.</p>
+        <p class="src">Wage source: <a href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">Business Today</a></p>
+      </div>
+      <ul class="users tight reveal" style="--d:1" role="list">
+        <li><b>Buyer</b><span>The plant head, with the training or HR head and the quality head.</span></li>
+        <li><b>First market</b><span>Auto-component and electronics assembly.</span></li>
+        <li><b>Onboarding package</b><span>We film a plant’s first 20 procedures with its senior operators.</span></li>
+      </ul>
+    </div>
+    <div class="blk reveal">
+      <h3 class="sub-h">Path to scale</h3>
+      <ol class="path" role="list">
+        <li><span class="mono-label">Pilot</span><b>One line or the training room</b></li>
+        <li><span class="mono-label">Then</span><b>Each station</b></li>
+        <li><span class="mono-label">Then</span><b>The plant</b></li>
+        <li><span class="mono-label">Then</span><b>The group</b></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="realistic" class="sec paper" aria-labelledby="r-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="crit"><b>R</b><span class="sr"> · </span>Realistic</p>
+      <h2 id="r-title">Built and tested. Honest about the rest.</h2>
+    </header>
+    <div class="split blk">
+      <div class="reveal">
+        <h3 class="sub-h">Working today</h3>
+        <ul class="ticks">
+          <li><b>The live app</b><span>At <a href="/app">/app</a>. Deployed on Cloud Run in Mumbai with data in AlloyDB; paused until our cloud credits are topped up, so today it runs from a laptop.</span></li>
+          <li><b>Capture</b><span>From an uploaded video or a pasted YouTube link. YouTube search is built, but needs its own API key.</span></li>
+          <li><b>Coach</b><span>Live in six languages, with the second-model check, the off-task guard and guided mode.</span></li>
+          <li><b>Certify and improve</b><span>Sign-off, skill matrix, CSV and robot-data exports, and suggested rewording with versions.</span></li>
+          <li><b>On the shop floor</b><span>Station QR cards and the station light.</span></li>
+        </ul>
+      </div>
+      <div class="reveal" style="--d:1">
+        <h3 class="sub-h">Timings from testing</h3>
+        <div class="dash-stats">
+          <div class="dash-stat"><b>1–2 min</b><span>to write a procedure from a video, usually</span></div>
+          <div class="dash-stat"><b>2–5 s</b><span>to translate a procedure (Gemini 3.5 Flash-Lite)</span></div>
+          <div class="dash-stat"><b>≈ 1.3 s</b><span>for a suggested rewording of a step</span></div>
+        </div>
+        <ul class="ticks r-tests">
+          <li>The second check refused “safety glasses are on” when it was shown a diagram.</li>
+          <li>The off-task guard caught a stray Chinese word in a reply.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="blk">
+      <h3 class="sub-h reveal">Not yet proven</h3>
+      <ul class="nots unproven" role="list">
+        <li class="reveal"><b>A full shift on a loud factory floor</b><span>The first pilot is where this gets tested.</span></li>
+        <li class="reveal" style="--d:1"><b>Model cost per coached hour</b><span>We will measure it in the pilot.</span></li>
+        <li class="reveal"><b>It needs Wi-Fi or mobile data</b><span>The phone has to reach the Ustaad server.</span></li>
+        <li class="reveal" style="--d:1"><b>Supervisor and capture screens are in English</b><span>Coaching is in six languages; these two screens are English only for now.</span></li>
+        <li class="reveal"><b>One access code per plant</b><span>Not personal logins yet.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ask" class="cta-band ask dark grid-bg" aria-labelledby="cta-title">
+  <div class="wrap">
+    <p class="crit reveal"><b>K</b><span class="sr"> · </span>The ask</p>
+    <h2 id="cta-title" class="reveal">Our ask: pilot plants, and a mentor from manufacturing.</h2>
+    <p class="reveal" style="--d:1">A pilot is one line or the training room for about 30 days. We film the first procedures with your senior operators, and a supervisor signs off every certification. Mentors: the pilot form reaches us too.</p>
+    <div class="cta-row reveal" style="--d:2">
+      <a class="btn primary" href="/pilot">Request a pilot</a>
+      <a class="btn ghost" href="/app">Open the live app <span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="mark" href="/" aria-label="Ustaad home">Ustaad<span lang="hi">उस्ताद</span></a>
+      <p>A live AI coach for factory workers, in their own language, on an ordinary phone.</p>
+    </div>
+    <nav class="foot-nav" aria-label="Footer">
+      <a href="/how-it-works">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/pitch" aria-current="page">Pitch</a>
+      <a href="/pilot">Request a pilot</a>
+      <a href="/app">Open the app</a>
+    </nav>
+  </div>
+  <div class="wrap foot-base"><p>Built with Gemini on Google AI.</p><p>© 2026 Ustaad</p></div>
+</footer>
+</body>
+</html>

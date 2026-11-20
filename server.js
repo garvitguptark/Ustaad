@@ -13,7 +13,7 @@ import { handleCoach, stationListeners, notifyStationSignal } from './coach.js';
 const PORT = +process.env.PORT || 8000;
 const PUBLIC = path.join(import.meta.dirname, 'public'); // the app, served at /app
 const SITE = path.join(import.meta.dirname, 'site');     // the public website
-const PAGES = { '/': 'index.html', '/how-it-works': 'how-it-works.html', '/pricing': 'pricing.html', '/pilot': 'pilot.html' };
+const PAGES = { '/': 'index.html', '/how-it-works': 'how-it-works.html', '/pricing': 'pricing.html', '/pilot': 'pilot.html', '/pitch': 'pitch.html' };
 const ACCESS = process.env.ACCESS_CODE || '', PIN = process.env.SUPERVISOR_PIN || '';
 const MAX_VIDEO = 500 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;

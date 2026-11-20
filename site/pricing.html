@@ -12,11 +12,11 @@
 <meta name="theme-color" content="#E4570B">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script src="/assets/site.js?v=1"></script>
+<script src="/assets/site.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
-<link rel="stylesheet" href="/assets/site.css?v=1">
+<link rel="stylesheet" href="/assets/site.css?v=2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,6 +28,7 @@
     <nav id="site-nav" class="nav" aria-label="Main">
       <a href="/how-it-works">How it works</a>
       <a href="/pricing" aria-current="page">Pricing</a>
+      <a href="/pitch">Pitch</a>
       <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
       <a class="btn primary" href="/pilot">Request a pilot</a>
     </nav>
@@ -63,11 +64,13 @@
         <p class="price"><b>₹249</b><span>per active worker per month</span></p>
         <p class="tier-for">Everything in the coach and certify flow, for one plant.</p>
         <ul class="ticks">
-          <li>Capture, coach and certify</li>
+          <li>Capture, coach, certify and improve</li>
           <li>All six languages</li>
           <li>Skill matrix</li>
           <li>CSV export for ISO 9001 and IATF 16949 audits</li>
           <li>Supervisor sign-off</li>
+          <li>Station QR cards and station light</li>
+          <li>Robot demonstration data export</li>
         </ul>
         <a class="btn primary" href="/pilot">Start with a pilot</a>
       </li>
@@ -129,7 +132,7 @@
       </details>
       <details>
         <summary>Where does our data live?</summary>
-        <div><p>Today it runs as one server you control; a Google Cloud deployment in asia-south1 (Mumbai) is planned.</p><p>The Gemini key stays on that server and never reaches the phones.</p></div>
+        <div><p>On Google Cloud. The app runs on Cloud Run in Mumbai, and data is stored in AlloyDB for PostgreSQL (Singapore today; production pilots move to Mumbai). The Gemini key stays on the server and never reaches the phones.</p></div>
       </details>
       <details>
         <summary>What does a pilot involve?</summary>
@@ -161,6 +164,7 @@
     <nav class="foot-nav" aria-label="Footer">
       <a href="/how-it-works">How it works</a>
       <a href="/pricing" aria-current="page">Pricing</a>
+      <a href="/pitch">Pitch</a>
       <a href="/pilot">Request a pilot</a>
       <a href="/app">Open the app</a>
     </nav>

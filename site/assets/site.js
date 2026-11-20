@@ -44,9 +44,11 @@ function reveals() {
 }
 function countUp(n) {
   const to = Number(n.dataset.count), t0 = performance.now(), dur = 1300;
+  const dp = (n.dataset.count.split('.')[1] || '').length; // "58.9" keeps one decimal; 15000 prints as 15,000
+  const fmt = { minimumFractionDigits: dp, maximumFractionDigits: dp };
   const tick = t => {
     const p = Math.min(1, (t - t0) / dur);
-    n.textContent = String(Math.round(to * (1 - (1 - p) ** 3)));
+    n.textContent = (to * (1 - (1 - p) ** 3)).toLocaleString('en-IN', fmt);
     if (p < 1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

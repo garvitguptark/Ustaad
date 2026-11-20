@@ -12,11 +12,11 @@
 <meta name="theme-color" content="#E4570B">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script src="/assets/site.js?v=1"></script>
+<script src="/assets/site.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
-<link rel="stylesheet" href="/assets/site.css?v=1">
+<link rel="stylesheet" href="/assets/site.css?v=2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,6 +28,7 @@
     <nav id="site-nav" class="nav" aria-label="Main">
       <a href="/how-it-works" aria-current="page">How it works</a>
       <a href="/pricing">Pricing</a>
+      <a href="/pitch">Pitch</a>
       <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
       <a class="btn primary" href="/pilot">Request a pilot</a>
     </nav>
@@ -45,6 +46,7 @@
       <a href="#capture"><b>01</b>Capture</a>
       <a href="#coach"><b>02</b>Coach</a>
       <a href="#certify"><b>03</b>Certify</a>
+      <a href="#improve"><b>04</b>Improve</a>
       <a href="#station"><b>+</b>The station</a>
     </nav>
   </div>
@@ -94,9 +96,10 @@
         <div class="catch"><b>Missing safety gear</b><span>Before the work starts.</span></div>
       </div>
       <ul class="ticks">
-        <li><b>One step at a time, in order</b><span>Each step is confirmed before the next one starts.</span></li>
+        <li><b>One step at a time, in order</b><span>Each step is confirmed before the next one starts, and only when a second model agrees the newest camera picture shows it done.</span></li>
         <li><b>Questions out loud, hands full</b><span>The trainee asks, the coach answers, nobody touches the screen.</span></li>
         <li><b>It asks instead of guessing</b><span>When the camera can’t see clearly, the coach asks to be shown.</span></li>
+        <li><b>Guided mode if Gemini can’t be reached</b><span>The phone reads each step aloud and the trainee taps Step done or Mistake. Those runs are marked Guided for the supervisor and in the CSV.</span></li>
       </ul>
     </div>
     <div class="snip snip-dark reveal" style="--d:1" role="img" aria-label="Illustration: a coaching session in Tamil on step 3 of 5. Earlier the coach stopped the trainee for missing safety glasses. Now it says it cannot see the terminal clearly and asks the trainee to show it closer to the camera.">
@@ -120,7 +123,7 @@
     <div class="station">
       <div class="station-art reveal">
         <svg viewBox="0 0 480 300" role="img" aria-labelledby="station-svg-title">
-          <title id="station-svg-title">A phone on a stand clamped to a workbench, its camera angled down at the work on an ESD mat</title>
+          <title id="station-svg-title">A phone on a stand clamped to a workbench, its camera angled down at the work on an ESD mat. A QR card is stuck to the edge of the bench, and a tablet at the end of the bench shows the station light.</title>
           <rect width="480" height="300" rx="12" fill="#F5F1EA"/>
           <path d="M60 70c0-10 8-18 18-18 4-12 22-14 28-2 10-2 18 6 16 16 8 2 8 14 0 14H66c-6 0-8-6-6-10z" fill="#E3DCCF"/>
           <path d="M120 78C190 60 230 50 268 56" fill="none" stroke="#6F685C" stroke-width="2" stroke-dasharray="4 6"/>
@@ -138,7 +141,21 @@
           <path d="M408 196V70c0-14-10-22-24-22h-52" fill="none" stroke="#6F685C" stroke-width="8" stroke-linecap="round"/>
           <g transform="rotate(32 300 64)"><rect x="256" y="56" width="88" height="14" rx="6" fill="#1C1A17"/><circle cx="300" cy="70" r="3.5" fill="#E4570B"/></g>
           <path d="M338 30a16 16 0 0 1 0 22M348 20a30 30 0 0 1 0 42" fill="none" stroke="#E4570B" stroke-width="3" stroke-linecap="round"/>
+          <!-- station QR card, stuck to the bench edge -->
+          <rect x="318" y="214" width="30" height="30" rx="3" fill="#fff" stroke="#1C1A17" stroke-width="1.5"/>
+          <g fill="#1C1A17"><rect x="321" y="217" width="8" height="8" rx="1"/><rect x="337" y="217" width="8" height="8" rx="1"/><rect x="321" y="233" width="8" height="8" rx="1"/><rect x="331" y="227" width="3" height="3"/><rect x="337" y="233" width="3" height="3"/><rect x="342" y="236" width="3" height="3"/><rect x="337" y="238" width="3" height="3"/></g>
+          <g fill="#fff"><rect x="323.5" y="219.5" width="3" height="3"/><rect x="339.5" y="219.5" width="3" height="3"/><rect x="323.5" y="235.5" width="3" height="3"/></g>
+          <!-- station light on a tablet, amber: a step is in progress -->
+          <rect x="38" y="200" width="14" height="8" rx="1" fill="#36312A"/>
+          <rect x="24" y="148" width="42" height="54" rx="6" fill="#1C1A17"/>
+          <rect x="28" y="152" width="34" height="46" rx="3" fill="#140E0A"/>
+          <circle cx="45" cy="170" r="13" fill="#F59E0B" fill-opacity=".25"/>
+          <circle cx="45" cy="170" r="9" fill="#F59E0B"/>
+          <rect x="34" y="185" width="22" height="3" rx="1.5" fill="#ffffff66"/>
+          <rect x="38" y="191" width="14" height="3" rx="1.5" fill="#ffffff33"/>
           <g font-family="ui-monospace, monospace" font-size="15" font-weight="700" text-anchor="middle">
+            <circle cx="333" cy="262" r="14" fill="#1C1A17"/><text x="333" y="267" fill="#F5F1EA">5</text>
+            <circle cx="45" cy="128" r="14" fill="#1C1A17"/><text x="45" y="133" fill="#F5F1EA">6</text>
             <circle cx="268" cy="30" r="14" fill="#1C1A17"/><text x="268" y="35" fill="#F5F1EA">1</text>
             <circle cx="436" cy="130" r="14" fill="#1C1A17"/><text x="436" y="135" fill="#F5F1EA">2</text>
             <circle cx="376" cy="22" r="14" fill="#1C1A17"/><text x="376" y="27" fill="#F5F1EA">3</text>
@@ -151,6 +168,8 @@
         <li><b>A stand that points the camera at the work</b><span>Any stand or clamp that keeps the trainee’s hands and the part in view.</span></li>
         <li><b>No headset, no fixed camera</b><span>The coach speaks through the phone and listens through its microphone.</span></li>
         <li><b>A connection to your Ustaad server</b><span>The phone talks to your server, and your server talks to Gemini. The Gemini key stays on the server, never on the phone.</span></li>
+        <li><b>A QR card on the workstation</b><span>Print it from the procedure page. Scanning it opens that task, ready to coach, so nobody types on a greasy screen.</span></li>
+        <li><b>Optional: a station light</b><span>Open <code>/light.html</code> on a tablet or TV at the station. It turns amber while a step is in progress, green when a step is confirmed, red with the reason when the coach logs a mistake, and back to ready when a run stops. An optional webhook sends the same advisory hold to the line’s PLC gateway. It is advice only: Ustaad is not a certified safety device (ISO 13849), and your plant’s own safety system decides whether anything stops.</span></li>
       </ol>
     </div>
   </div>
@@ -167,6 +186,7 @@
         <li><b>The steps that cause the most mistakes</b><span>So you know where to fix the procedure, or the station.</span></li>
         <li><b>Sign-off, by a person</b><span>A supervisor signs off each certification. The AI never certifies anyone.</span></li>
         <li><b>CSV export for audits</b><span>Training records for ISO 9001 and IATF 16949 audits, in a file your quality team can use.</span></li>
+        <li><b>Robot demonstration data</b><span>Export completed runs as step-labelled demonstrations in JSON: the task, the procedure version, each step’s instruction as coached, tools, safety warning, how long it took, the camera picture that confirmed it, the mistakes made and corrected, and the sign-off. Workers appear only as a keyed pseudonym. It is step-level data, not arm trajectories.</span></li>
       </ul>
     </div>
     <div class="snip reveal" style="--d:1" role="img" aria-label="Illustration with sample data: a supervisor screen showing runs awaiting sign-off, one run ready to sign, a skill matrix and an Export CSV button.">
@@ -187,7 +207,39 @@
   </div>
 </section>
 
-<section class="sec white" aria-labelledby="not-title">
+<section id="improve" class="sec white" aria-labelledby="improve-title">
+  <div class="wrap split center">
+    <div class="prose reveal">
+      <p class="num">04 / Improve</p>
+      <h2 id="improve-title" class="h2">Procedures that get clearer with every mistake.</h2>
+      <p>The Supervisor screen lists the steps that cause the most mistakes. For any of them, Gemini suggests clearer wording from the mistakes the coach logged, in about 1.3 seconds.</p>
+      <ul class="ticks">
+        <li><b>A person approves every change</b><span>The supervisor edits the suggestion and approves it.</span></li>
+        <li><b>Every version on record</b><span>The procedure gets a new version, with the change on record.</span></li>
+        <li><b>All six languages updated</b><span>Translations are redone in the background.</span></li>
+        <li><b>Before and after</b><span>The screen shows mistakes per run on that step, before and after the change.</span></li>
+      </ul>
+    </div>
+    <div class="snip reveal" style="--d:1" role="img" aria-label="Illustration with sample data: step 4, squeeze until release, has 6 logged mistakes, mostly letting go early. Gemini suggests clearer wording in 1.3 seconds: keep squeezing until the crimper clicks open by itself, and don’t let go early. The supervisor can edit it or approve it as version 3. Mistakes per run on this step were 0.6 before the change; the after figure is still being measured.">
+      <div class="snip-bar"><span class="snip-title">Step 4 · Squeeze until release</span><span class="chip bad">6 mistakes</span></div>
+      <div class="chips rw-logged"><span class="chip">Let go early ×4</span><span class="chip">No click heard ×2</span></div>
+      <div class="reword">
+        <p class="mono-label">Suggested by Gemini · 1.3 s</p>
+        <p class="rw-old">Squeeze until the crimper releases</p>
+        <p class="rw-new">Keep squeezing until the crimper clicks open by itself. Don’t let go early.</p>
+        <div class="rw-act"><span class="fake-btn">Edit</span><span class="fake-btn go">Approve as v3</span></div>
+      </div>
+      <div class="mistakes">
+        <p class="mono-label">Mistakes per run on this step</p>
+        <div class="hbar"><span>v2 · before</span><b>0.6</b><i style="--w:60%"></i></div>
+        <div class="hbar"><span>v3 · after</span><b>Measuring</b><i style="--w:0%"></i></div>
+      </div>
+      <p class="sample">Illustration · sample data</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec paper" aria-labelledby="not-title">
   <div class="wrap">
     <header class="sec-head reveal">
       <p class="eyebrow">Straight answers</p>
@@ -198,6 +250,8 @@
       <li class="reveal" style="--d:1"><b>It doesn’t guess when it can’t see</b><span>If the camera can’t see clearly, the coach asks the trainee to show it.</span></li>
       <li class="reveal"><b>It doesn’t need English</b><span>Not from the trainee, and not from the senior operator who films the task.</span></li>
       <li class="reveal" style="--d:1"><b>It doesn’t need a special setup</b><span>No headsets, no fixed cameras, and no vision model trained for each station.</span></li>
+      <li class="reveal"><b>It doesn’t stop machines</b><span>The station light and its webhook are advice only. Ustaad is not a certified safety device (ISO 13849); your plant’s own safety system decides whether anything stops.</span></li>
+      <li class="reveal" style="--d:1"><b>It doesn’t control robots</b><span>The robot export is step-level demonstration data, not arm trajectories.</span></li>
     </ul>
   </div>
 </section>
@@ -224,6 +278,7 @@
     <nav class="foot-nav" aria-label="Footer">
       <a href="/how-it-works" aria-current="page">How it works</a>
       <a href="/pricing">Pricing</a>
+      <a href="/pitch">Pitch</a>
       <a href="/pilot">Request a pilot</a>
       <a href="/app">Open the app</a>
     </nav>
