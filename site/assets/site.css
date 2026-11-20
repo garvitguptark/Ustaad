@@ -667,6 +667,9 @@ code { font: 600 .92em/1 var(--mono); }
   /* load entrances: hidden only under html.js, which site.js sets itself, and pure CSS, so they always finish */
   html.js .rise { animation: rise .6s var(--ease) both; animation-delay: calc(var(--d, 0) * 90ms); }
   html.js .demo .phone { animation: rise-far .9s var(--ease) .2s both; }
+  /* scroll entrances: .pre is added by site.js only to elements that start below the fold */
+  .reveal { transition: opacity .6s var(--ease), transform .6s var(--ease); transition-delay: calc(var(--d, 0) * 90ms); }
+  .reveal.pre { opacity: 0; transform: translateY(14px); }
   /* ambient */
   .live-dot, .orb.speaking { animation: ring 1s infinite; }
   .segs i.cur, .chip .dot { animation: pulse 1.2s infinite; }
