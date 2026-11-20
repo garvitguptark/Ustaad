@@ -175,17 +175,34 @@ label.model strong { overflow-wrap: anywhere; }
 .yt-title { font-size: 14px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .yt-channel { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
-/* QR generation and scanning */
-.qr-card-wrap { display: flex; flex-direction: column; align-items: center; text-align: center; background: #fff; color: #1C1A17; border: 2px dashed var(--line); border-radius: 16px; padding: 20px; margin-top: 10px; }
-.qr-card-wrap svg, .qr-card-wrap table { margin: 12px 0; max-width: 200px; height: auto; }
+/* Station card on a task page: the QR stays on white (scanners need the contrast), everything around it follows the theme */
+.station-body { display: grid; gap: 14px; margin-top: 14px; }
+@media (min-width: 560px) { .station-body { grid-template-columns: 200px 1fr; align-items: start; } .station-body .notice { grid-column: 2; } .station-actions { grid-column: 2; grid-row: 1; align-self: end; } }
+.qr-tile { display: grid; justify-items: center; gap: 4px; padding: 16px 14px 14px; border-radius: 14px; background: #fff; color: #1C1A17; text-align: center; }
+.qr-tile svg { width: 100%; max-width: 168px; height: auto; }
+.qr-tile strong { font-size: 14px; line-height: 1.25; }
+.qr-tile span { font-size: 12px; color: #6F685C; }
+.station-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.station-actions .btn:first-child { grid-column: 1 / -1; }
+/* Supervisor: tools and records, all one button style */
+.tools { display: grid; gap: 8px; }
+@media (min-width: 560px) { .tools { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tools .btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 64px; padding: 10px 16px; text-align: left; }
+.tools .btn small { font: 400 13px system-ui, sans-serif; color: var(--muted); }
+/* Supervisor before anyone has been coached */
+.first-run ol { display: grid; gap: 10px; margin: 6px 0 16px; padding: 0; list-style: none; counter-reset: fr; }
+.first-run li { display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; counter-increment: fr; }
+.first-run li::before { content: counter(fr); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 800 14px var(--display); }
 .qr-modal { position: fixed; inset: 0; background: #000c; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; color: #fff; }
 .qr-modal video { width: 100%; max-width: 380px; aspect-ratio: 1; object-fit: cover; border-radius: 16px; border: 3px solid var(--accent); }
 .qr-reticle { position: absolute; width: 220px; height: 220px; border: 2px dashed #fff; border-radius: 12px; pointer-events: none; }
 @media print {
   body * { visibility: hidden; }
-  .qr-card-wrap, .qr-card-wrap * { visibility: visible; }
-  .qr-card-wrap { position: absolute; left: 0; top: 0; width: 100%; border: 2px solid #000; }
-  .qr-card-wrap .no-print { display: none; }
+  .qr-tile, .qr-tile * { visibility: visible; }
+  .qr-tile { position: absolute; left: 0; top: 0; width: 100%; padding: 32px; border: 2px solid #000; }
+  .qr-tile svg { max-width: 320px; }
+  .qr-tile strong { font-size: 24px; }
+  .qr-tile span { font-size: 16px; }
 }
 /* Supervisor: suggested rewording of a step that keeps causing mistakes */
 .improve { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 4px; }

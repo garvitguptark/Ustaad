@@ -406,18 +406,6 @@ async function procedure(id) {
         ${p.source ? `<p class="small muted">Written from <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">this YouTube video ↗</a></p>` : ''}
         ${p.version > 1 ? `<p class="small muted">Version ${p.version}: reworded from trainees' mistakes (see Changes below)</p>` : ''}
         <a class="btn primary block" href="#/train/${p.id}">Coach someone on this</a>
-        <div class="qr-card-wrap" id="stationCard">
-          <p class="mono-label">Station QR Card</p>
-          <strong style="margin-top:4px">${esc(p.title)}</strong>
-          <div id="qrOutput" style="display:grid;place-items:center;margin:10px 0">${renderQrSvg(link)}</div>
-          <p class="small muted">Scan with any phone camera to start training on this station</p>
-          ${localOnly ? `<p class="small no-print" style="color:#C8321F;margin-top:6px">This code points to ${esc(location.host)}, which a phone cannot open. Set PUBLIC_URL in .env, or open the app through its public link, before printing.</p>` : ''}
-          <div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;width:100%">
-            <button type="button" class="btn sm grow" id="printQr">Print Station QR</button>
-            <button type="button" class="btn sm" id="copyQr">Copy Link</button>
-            <a class="btn sm" href="/light.html?proc=${p.id}" target="_blank" rel="noopener">Station light ↗</a>
-          </div>
-        </div>
       </div>
       <div class="card"><h2>${p.steps.length} steps</h2><ol class="steps">${p.steps.map((s, i) => `<li>
         ${p.frames[i] ? `<img class="shot" src="/frames/${p.id}/${i + 1}.jpg" alt="Step ${i + 1} key frame" loading="lazy">` : '<div class="shot none"></div>'}
@@ -425,6 +413,19 @@ async function procedure(id) {
           ${s.tools?.length ? `<p class="meta">Tools: ${esc(s.tools.join(', '))}</p>` : ''}
           ${s.quality_check ? `<p class="meta">Check: ${esc(s.quality_check)}</p>` : ''}
           ${s.safety_warning ? `<p class="warn">⚠ ${esc(s.safety_warning)}</p>` : ''}</div></li>`).join('')}</ol></div>
+      <div class="card station" id="stationCard">
+        <div class="station-head"><div><h2>Put it on the station</h2>
+          <p class="muted small">Print this card for the workbench. A trainee scans it with any phone camera and training starts on this task.</p></div></div>
+        <div class="station-body">
+          <div class="qr-tile">${renderQrSvg(link)}<strong>${esc(p.title)}</strong><span>Scan to start training</span></div>
+          ${localOnly ? `<p class="notice wait small no-print">This code points to ${esc(location.host)}, which a phone can't open. Open the app through its public link before printing.</p>` : ''}
+          <div class="station-actions no-print">
+            <button type="button" class="btn sm primary" id="printQr">Print card</button>
+            <button type="button" class="btn sm" id="copyQr">Copy link</button>
+            <a class="btn sm" href="/light.html?proc=${p.id}" target="_blank" rel="noopener">Station light ↗</a>
+          </div>
+        </div>
+      </div>
       ${p.history?.length ? `<div class="card"><h2>Changes</h2>${p.history.slice().reverse().map(h => `<div class="row"><div class="grow">
         <strong>Version ${h.version} · step ${h.step}</strong><span class="muted small">${esc(new Date(h.at).toLocaleDateString())} · approved by ${esc(h.by)}</span>
         <p class="small muted" style="margin-top:6px"><s>${esc(h.before)}</s></p><p class="small">${esc(h.after)}</p></div></div>`).join('')}</div>` : ''}
@@ -666,7 +667,19 @@ async function supervisor() {
   const maxErr = Math.max(1, ...d.problemSteps.map(s => s.errors)), date = s => s ? new Date(s).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const count = st => `${st.errors} mistake${st.errors === 1 ? '' : 's'} in ${st.runs} run${st.runs === 1 ? '' : 's'}`;
 
-  app.innerHTML = shell('Supervisor', `
+  const tools = `<div class="card"><h2>Records and stations</h2><div class="tools">
+      <a class="btn" href="/api/export.csv" download>Training records<small>CSV for audits and HR</small></a>
+      <a class="btn" href="/api/export.json" download>Robot training data<small>JSON, one demonstration per step</small></a>
+      <a class="btn" href="/light.html" target="_blank" rel="noopener">Station light ↗<small>Live status for a station screen</small></a>
+    </div></div>`;
+  const firstRun = `<div class="card first-run"><h2>No one has been coached yet</h2>
+      <p class="muted" style="margin-bottom:14px">This screen fills in as soon as the first trainee finishes a task.</p>
+      <ol><li><span>A trainee opens <b>Get coached</b>, picks a task and their language, and points the phone at the work.</span></li>
+        <li><span>Ustaad talks them through each step and logs every correction.</span></li>
+        <li><span>The finished run lands here. You sign it off and the skill matrix updates.</span></li></ol>
+      <a class="btn primary block" href="#/train">Coach someone now</a></div>`;
+
+  app.innerHTML = shell('Supervisor', `${!d.runs.length ? firstRun + tools : `
     <div class="stats"><div class="stat"><b>${d.matrix.length}</b><span>Workers trained</span></div><div class="stat"><b>${certified}</b><span>Certifications</span></div>
       <div class="stat"><b>${pending.length}</b><span>Awaiting sign-off</span></div><div class="stat"><b>${d.runs.length}</b><span>Coached runs</span></div></div>
 
@@ -692,12 +705,8 @@ async function supervisor() {
     <div class="card"><h2>Recent runs</h2>${d.runs.length ? `<div class="scroll"><table><tr><th>Worker</th><th>Task</th><th>When</th><th>Steps</th><th>Corrections</th><th>Status</th></tr>
       ${d.runs.slice(0, 30).map(r => `<tr><td class="name">${esc(r.worker)}</td><td>${esc(r.proc_title ?? 'Deleted')}</td><td>${date(r.started)}</td><td>${r.cur}</td><td>${r.errors}</td>
         <td>${r.signed_by ? `<span class="chip good">Signed: ${esc(r.signed_by)}</span>` : r.completed ? '<span class="chip wait">Completed</span>' : r.ended ? '<span class="chip">Stopped</span>' : '<span class="chip info">In progress</span>'}${r.guided ? ' <span class="chip">Guided</span>' : ''}</td></tr>`).join('')}
-      </table></div>` : '<p class="muted">Nothing yet.</p>'}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-        <a class="btn" href="/api/export.csv" download>Export training records (CSV)</a>
-        <a class="btn line" href="/api/export.json" download>Export robot training data (JSON)</a>
-        <a class="btn line" href="/light.html" target="_blank">Open Station Andon Light ↗</a>
-      </div></div>
+      </table></div>` : '<p class="muted">Nothing yet.</p>'}</div>
+    ${tools}`}
 
     <div class="card"><h2>Pilot requests from the website</h2>${d.leads.length ? d.leads.map(l => `<div class="row"><div class="grow">
       <strong>${esc(l.company)} · ${esc(l.name)}${l.role ? ` (${esc(l.role)})` : ''}</strong>
