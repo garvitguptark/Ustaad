@@ -1081,3 +1081,6 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
 .anchors a:hover { background: var(--d-card); border-color: var(--accent); }
 .anchors b { color: var(--accent); }
 .tier.feat { border: 2px solid var(--accent); }
+.mark { flex-wrap: wrap; row-gap: 3px; }
+.mark-tag { flex-basis: 100%; padding-left: 31px; font: 600 11.5px/1 var(--body); letter-spacing: .01em; color: var(--muted); }
+.site-head .mark-tag, .dark .mark-tag { color: var(--d-muted); }
