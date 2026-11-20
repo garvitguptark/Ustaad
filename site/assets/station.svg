@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="1376" height="768" fill="#14120F"/>
+  <g stroke="#36312A" stroke-width="1"><path d="M0 96H1376M0 192H1376M0 288H1376M0 384H1376M0 480H1376M0 576H1376M0 672H1376"/><path d="M172 0V768M344 0V768M516 0V768M688 0V768M860 0V768M1032 0V768M1204 0V768"/></g>
+  <!-- bench -->
+  <path d="M120 360H1256L1316 620H60Z" fill="#1F1C18" stroke="#A69E90" stroke-width="3"/>
+  <path d="M60 620H1316V652H60Z" fill="#14120F" stroke="#A69E90" stroke-width="3"/>
+  <path d="M110 652V740M1266 652V740" stroke="#A69E90" stroke-width="3"/>
+  <!-- ESD mat with parts -->
+  <path d="M470 392H920L950 560H440Z" fill="#22302C" stroke="#3F5A52" stroke-width="3"/>
+  <rect x="520" y="430" width="90" height="48" rx="4" stroke="#F3EEE5" stroke-width="3"/>
+  <path d="M538 446h14M566 446h14M594 446h0M538 462h14M566 462h14" stroke="#F3EEE5" stroke-width="3"/>
+  <path d="M640 520c40-30 80-20 120-34" stroke="#E4570B" stroke-width="5"/>
+  <path d="M640 536c50-24 90-14 130-28" stroke="#F3EEE5" stroke-width="5"/>
+  <!-- QR card at the bench edge -->
+  <rect x="806" y="420" width="62" height="62" rx="4" fill="#F3EEE5"/>
+  <g fill="#14120F"><rect x="814" y="428" width="16" height="16"/><rect x="844" y="428" width="16" height="16"/><rect x="814" y="458" width="16" height="16"/><rect x="846" y="460" width="6" height="6"/><rect x="856" y="468" width="6" height="6"/></g>
+  <!-- clamp stand and phone -->
+  <path d="M960 600h70v-24h-70z" fill="#1F1C18" stroke="#A69E90" stroke-width="3"/>
+  <path d="M995 576V250L870 210" stroke="#A69E90" stroke-width="8"/>
+  <circle cx="995" cy="250" r="9" fill="#14120F" stroke="#A69E90" stroke-width="3"/>
+  <g transform="rotate(-18 823 200)"><rect x="780" y="140" width="86" height="130" rx="14" fill="#0E0D0B" stroke="#F3EEE5" stroke-width="4"/><circle cx="823" cy="156" r="5" fill="#F3EEE5"/></g>
+  <!-- station light on a short post -->
+  <path d="M567 210V360" stroke="#A69E90" stroke-width="6"/>
+  <rect x="518" y="138" width="98" height="72" rx="8" fill="#1F1C18" stroke="#F3EEE5" stroke-width="4"/>
+  <circle cx="567" cy="174" r="18" fill="#E4570B"/>
+</svg>
