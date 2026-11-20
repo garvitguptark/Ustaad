@@ -219,6 +219,15 @@ function home() {
 }
 
 // ---------- 1. capture ----------
+// Deleting a task needs the supervisor PIN; with only the trainee code it opens the PIN screen instead.
+async function deleteProc(id) {
+  const title = S.procedures.find(p => p.id === id)?.title || 'this task';
+  if (S.level < 2) { if (confirm('Deleting a task needs the supervisor PIN. Enter it now?')) location.hash = '#/supervisor'; return; }
+  if (!confirm(`Delete "${title}"? Its steps, pictures and translations go too. Training records are kept.`)) return;
+  try { await api(`procedures/${id}`, { method: 'DELETE' }); } catch (e) { alert(e.message); }
+  route();
+}
+
 function capture() {
   let alive = true; cleanup = () => { alive = false; };
   app.innerHTML = shell('Film a task', `${keyNotice()}
@@ -246,13 +255,16 @@ function capture() {
       ${S.procedures.length ? '<input type="search" id="cq" placeholder="Search procedures" aria-label="Search procedures" autocomplete="off">' : ''}
       <div id="plist"></div></div>`);
 
+  const del = id => `<button type="button" class="btn sm danger" data-delproc="${id}">Delete</button>`;
   const allRows = () => S.procedures.length ? S.procedures.map(p => `
-    <a class="row" href="#/p/${p.id}"><div class="grow"><strong>${esc(p.title)}</strong><span class="muted small">${esc(p.status === 'ready' ? new Date(p.created).toLocaleDateString() : p.stage)}</span></div>${statusChip(p)}</a>`).join('')
+    <div class="row"><a class="grow" href="#/p/${p.id}"><strong class="wrap">${esc(p.title)}</strong><span class="muted small">${esc(p.status === 'ready' ? new Date(p.created).toLocaleDateString() : p.stage)}</span></a>${statusChip(p)}${del(p.id)}</div>`).join('')
     : '<p class="muted">None yet. Film the first one above.</p>';
-  $('#plist').innerHTML = allRows();
+  const wireDelete = () => $('#plist').querySelectorAll('[data-delproc]').forEach(b => b.onclick = () => deleteProc(b.dataset.delproc));
+  $('#plist').innerHTML = allRows(); wireDelete();
   if ($('#cq')) wireSearch($('#cq'), () => '', (r, q) => {
-    $('#plist').innerHTML = !q ? allRows() : r.length ? r.map(x => `<a class="row" href="#/p/${x.id}"><div class="grow"><strong>${esc(x.title)}</strong>
-      <span class="muted small">${esc(x.snippet || `${x.steps} steps`)}</span></div><span class="chip good">Ready</span></a>`).join('') : '<p class="muted">No procedure matches that search.</p>';
+    $('#plist').innerHTML = !q ? allRows() : r.length ? r.map(x => `<div class="row"><a class="grow" href="#/p/${x.id}"><strong class="wrap">${esc(x.title)}</strong>
+      <span class="muted small">${esc(x.snippet || `${x.steps} steps`)}</span></a><span class="chip good">Ready</span>${del(x.id)}</div>`).join('') : '<p class="muted">No procedure matches that search.</p>';
+    wireDelete();
   });
 
   // The models this key can use, best first. The person ticks one or more; the last choice is remembered on this device.
@@ -738,7 +750,7 @@ async function supervisor() {
     try { await api(path(b.getAttribute(attr)), { method: 'DELETE' }); } catch (e) { alert(e.message); }
     route();
   });
-  remove('data-delproc', id => `procedures/${id}`, id => `Delete "${S.procedures.find(p => p.id === id)?.title}"? Its steps, pictures and translations go too. Training records are kept.`);
+  app.querySelectorAll('[data-delproc]').forEach(b => b.onclick = () => deleteProc(b.dataset.delproc));
   remove('data-delrun', id => `runs/${id}`, id => { const r = d.runs.find(x => x.id === id); return `Delete ${r.worker}'s run on "${r.proc_title ?? 'a deleted task'}"? This training record can't be recovered.`; });
   remove('data-dellead', id => `leads/${id}`, id => `Delete the pilot request from ${d.leads.find(l => String(l.id) === id)?.company}?`);
 

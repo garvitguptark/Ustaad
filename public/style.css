@@ -77,6 +77,7 @@ input[type=text], input[type=password], input[type=search], select { width: 100%
 .row .grow { flex: 1; min-width: 0; }
 .row strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row strong.wrap { white-space: normal; line-height: 1.3; }
+.row a.grow { display: block; min-width: 0; color: inherit; text-decoration: none; }
 
 /* procedure */
 .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
