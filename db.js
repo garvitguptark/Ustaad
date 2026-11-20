@@ -100,6 +100,11 @@ export async function getRunFrame(runId, step) {
 export const deleteProcedure = async id => {
   for (const t of ['procedures WHERE id', 'translations WHERE proc_id', 'frames WHERE proc_id']) await db.run(`DELETE FROM ${t} = ?`, id);
 };
+// A training run with its step log and saved pictures. Returns how many runs were removed (0 or 1).
+export const deleteRun = async id => {
+  for (const t of ['events WHERE run_id', 'run_frames WHERE run_id']) await db.run(`DELETE FROM ${t} = ?`, id);
+  return (await db.run('DELETE FROM runs WHERE id = ?', id)).changes;
+};
 // One-time move of pictures saved as files by older versions into the database.
 if (fs.existsSync(LEGACY_FRAMES_DIR) && !(await db.get('SELECT n FROM frames LIMIT 1'))) {
   for (const f of fs.readdirSync(LEGACY_FRAMES_DIR)) {

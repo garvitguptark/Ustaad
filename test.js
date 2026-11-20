@@ -19,7 +19,7 @@ for (const bad of ['** 「習慣了寵他，是我最溫柔的堅持。」 **', 
 for (const ok of ['स्वागत है! सबसे पहले अपनी सेफ्टी ग्लासेस पहन लीजिए।', 'சேஃப்டி கிளாசஸ் போட்டுக்கோங்க.', 'సేఫ్టీ గ్లాసెస్ పెట్టుకోండి.',
   'সেফটি গ্লাস পরুন।', 'Tighten the bolt with the spanner, 5 Nm.', 'पायरी पूर्ण झाली, शाब्बास!', 'Café-style 2*3 joint'])
   assert.ok(!NOT_COACHING.test(ok), ok);
-const { skillStatus, exportCsv, exportRobotDemo, db, searchProcedures, putFrame, getFrame, putRunFrame, getRunFrame, frameSteps, deleteProcedure, dashboard, getSetting, setSetting, getProcedure, GUIDED, workerId, rewordStep, stepsAt, stepStats, stepMistakes } = await import('./db.js');
+const { skillStatus, exportCsv, exportRobotDemo, db, searchProcedures, putFrame, getFrame, putRunFrame, getRunFrame, frameSteps, deleteProcedure, deleteRun, dashboard, getSetting, setSetting, getProcedure, GUIDED, workerId, rewordStep, stepsAt, stepStats, stepMistakes } = await import('./db.js');
 
 // ---------- step tracking ----------
 const s = { cur: 0, total: 3 };
@@ -142,6 +142,11 @@ assert.equal(s1demo.trajectory_steps[0].instruction, oldWording);
 
 await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started) VALUES ('r1', 'gone', '=cmd()', 'hi', 'now')`);
 assert.ok((await exportCsv()).includes(`"'=cmd()"`)); // spreadsheet formulas in names are neutralised
+
+// Deleting a run takes its step log with it.
+assert.equal(await deleteRun('r3'), 1);
+assert.ok(!(await db.get(`SELECT run_id FROM events WHERE run_id = 'r3'`)));
+assert.equal(await deleteRun('r3'), 0); // a second delete finds nothing
 
 await db.close();
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });

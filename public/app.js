@@ -667,7 +667,11 @@ async function supervisor() {
   const maxErr = Math.max(1, ...d.problemSteps.map(s => s.errors)), date = s => s ? new Date(s).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const count = st => `${st.errors} mistake${st.errors === 1 ? '' : 's'} in ${st.runs} run${st.runs === 1 ? '' : 's'}`;
 
-  const tools = `<div class="card"><h2>Records and stations</h2><div class="tools">
+  const tasks = `<div class="card"><h2>Tasks</h2>${S.procedures.length ? S.procedures.map(p => `<div class="row"><div class="grow">
+      <strong class="wrap">${esc(p.title)}</strong>${p.status === 'ready' ? '' : `<span class="small">${statusChip(p)}</span>`}</div>
+      <a class="btn sm" href="#/p/${p.id}">Open</a><button type="button" class="btn sm danger" data-delproc="${p.id}">Delete</button></div>`).join('')
+      : '<p class="muted">No tasks yet. <a href="#/capture">Film one</a>.</p>'}</div>`;
+  const tools = tasks + `<div class="card"><h2>Records and stations</h2><div class="tools">
       <a class="btn" href="/api/export.csv" download>Training records<small>CSV for audits and HR</small></a>
       <a class="btn" href="/api/export.json" download>Robot training data<small>JSON, one demonstration per step</small></a>
       <a class="btn" href="/light.html" target="_blank" rel="noopener">Station light ↗<small>Live status for a station screen</small></a>
@@ -702,16 +706,18 @@ async function supervisor() {
       <div class="bar"><i style="width:${Math.round(100 * s.errors / maxErr)}%"></i></div>
       <div class="improve"><button type="button" class="btn sm" data-suggest="${i}">Suggest clearer wording</button></div></div>`).join('') : '<p class="muted">No corrections logged yet.</p>'}</div>
 
-    <div class="card"><h2>Recent runs</h2>${d.runs.length ? `<div class="scroll"><table><tr><th>Worker</th><th>Task</th><th>When</th><th>Steps</th><th>Corrections</th><th>Status</th></tr>
+    <div class="card"><h2>Recent runs</h2>${d.runs.length ? `<div class="scroll"><table><tr><th>Worker</th><th>Task</th><th>When</th><th>Steps</th><th>Corrections</th><th>Status</th><th></th></tr>
       ${d.runs.slice(0, 30).map(r => `<tr><td class="name">${esc(r.worker)}</td><td>${esc(r.proc_title ?? 'Deleted')}</td><td>${date(r.started)}</td><td>${r.cur}</td><td>${r.errors}</td>
-        <td>${r.signed_by ? `<span class="chip good">Signed: ${esc(r.signed_by)}</span>` : r.completed ? '<span class="chip wait">Completed</span>' : r.ended ? '<span class="chip">Stopped</span>' : '<span class="chip info">In progress</span>'}${r.guided ? ' <span class="chip">Guided</span>' : ''}</td></tr>`).join('')}
+        <td>${r.signed_by ? `<span class="chip good">Signed: ${esc(r.signed_by)}</span>` : r.completed ? '<span class="chip wait">Completed</span>' : r.ended ? '<span class="chip">Stopped</span>' : '<span class="chip info">In progress</span>'}${r.guided ? ' <span class="chip">Guided</span>' : ''}</td>
+        <td><button type="button" class="btn sm danger" data-delrun="${r.id}" aria-label="Delete ${esc(r.worker)}'s run">Delete</button></td></tr>`).join('')}
       </table></div>` : '<p class="muted">Nothing yet.</p>'}</div>
     ${tools}`}
 
     <div class="card"><h2>Pilot requests from the website</h2>${d.leads.length ? d.leads.map(l => `<div class="row"><div class="grow">
       <strong>${esc(l.company)} · ${esc(l.name)}${l.role ? ` (${esc(l.role)})` : ''}</strong>
       <span class="muted small">${date(l.created)} · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>${l.phone ? ` · ${esc(l.phone)}` : ''}${l.city ? ` · ${esc(l.city)}` : ''}${l.workers ? ` · ${esc(l.workers)} workers` : ''}${l.industry ? ` · ${esc(l.industry)}` : ''}</span>
-      ${l.message ? `<p class="small" style="margin-top:4px">${esc(l.message)}</p>` : ''}</div></div>`).join('') : '<p class="muted">None yet. They appear here when someone fills in the form at /pilot.</p>'}</div>
+      ${l.message ? `<p class="small" style="margin-top:4px">${esc(l.message)}</p>` : ''}</div>
+      <button type="button" class="btn sm danger" data-dellead="${l.id}">Delete</button></div>`).join('') : '<p class="muted">None yet. They appear here when someone fills in the form at /pilot.</p>'}</div>
 
     <div class="card stack" id="models"><h2>Gemini models</h2><p class="muted small">Loading…</p></div>
     <button class="btn" id="lock">Lock supervisor screen</button>`, true);
@@ -724,6 +730,17 @@ async function supervisor() {
     route();
   });
   $('#lock').onclick = async () => { await api('lock', { method: 'POST' }); location.hash = '#/'; };
+
+  // Deleting: every delete asks first, then reloads the screen.
+  const remove = (attr, path, ask) => app.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => {
+    if (!confirm(ask(b.getAttribute(attr)))) return;
+    b.disabled = true;
+    try { await api(path(b.getAttribute(attr)), { method: 'DELETE' }); } catch (e) { alert(e.message); }
+    route();
+  });
+  remove('data-delproc', id => `procedures/${id}`, id => `Delete "${S.procedures.find(p => p.id === id)?.title}"? Its steps, pictures and translations go too. Training records are kept.`);
+  remove('data-delrun', id => `runs/${id}`, id => { const r = d.runs.find(x => x.id === id); return `Delete ${r.worker}'s run on "${r.proc_title ?? 'a deleted task'}"? This training record can't be recovered.`; });
+  remove('data-dellead', id => `leads/${id}`, id => `Delete the pilot request from ${d.leads.find(l => String(l.id) === id)?.company}?`);
 
   // Self-improving steps: Gemini suggests wording from the logged mistakes; the supervisor edits and approves it.
   app.querySelectorAll('[data-suggest]').forEach(b => b.onclick = async () => {

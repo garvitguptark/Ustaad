@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, exportRobotDemo, searchProcedures, putFrame, getFrame, getRunFrame, frameSteps, deleteProcedure, putTranslation, stepMistakes, rewordStep } from './db.js';
+import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, exportRobotDemo, searchProcedures, putFrame, getFrame, getRunFrame, frameSteps, deleteProcedure, deleteRun,putTranslation, stepMistakes, rewordStep } from './db.js';
 import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId, rankModels, suggestRewording } from './gemini.js';
 import { handleCoach, stationListeners, notifyStationSignal } from './coach.js';
 
@@ -216,6 +216,16 @@ async function api(req, res, url) {
     const id = crypto.randomUUID();
     await db.run('INSERT INTO runs (id, proc_id, worker, lang, started) VALUES (?, ?, ?, ?, ?)', id, p.id, name, lang, now());
     return json(res, { id });
+  }
+  if (route === 'DELETE runs' && seg[1] && !seg[2]) {
+    need(req, 2);
+    if (!(await deleteRun(seg[1]))) throw new HttpError(404, 'No such run');
+    return json(res, { ok: true });
+  }
+  if (route === 'DELETE leads' && /^\d+$/.test(seg[1] || '')) {
+    need(req, 2);
+    if (!(await db.run('DELETE FROM leads WHERE id = ?', Number(seg[1]))).changes) throw new HttpError(404, 'No such request');
+    return json(res, { ok: true });
   }
   if (route === 'POST runs' && seg[2] === 'signoff') {
     need(req, 2);
