@@ -1084,3 +1084,5 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
 .mark { flex-wrap: wrap; row-gap: 3px; }
 .mark-tag { flex-basis: 100%; padding-left: 31px; font: 600 11.5px/1 var(--body); letter-spacing: .01em; color: var(--muted); }
 .site-head .mark-tag, .dark .mark-tag { color: var(--d-muted); }
+.mark-tag, .site-head .mark-tag, .dark .mark-tag { padding-left: 33px; margin-top: 2px; font: 700 15px/1.1 "Kalam", cursive; letter-spacing: 0; color: var(--accent); transform: rotate(-3deg); transform-origin: left center; }
+.mark-tag span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
