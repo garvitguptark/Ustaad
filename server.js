@@ -49,46 +49,26 @@ async function readJson(req) { try { return JSON.parse((await readBody(req, 1e5)
 const readyProc = async id => { const p = UUID.test(id) && await getProcedure(id); if (!p) throw new HttpError(404, 'Procedure not found'); return p; };
 const quietly = promise => promise.catch(e => console.error('Database write failed:', e.message)); // for writes nobody waits on
 
-// Scrapes / queries YouTube search for public instructional tutorials without requiring an extra API key
+// Finds public, embeddable YouTube videos with the official YouTube Data API (search.list, then videos.list for durations).
+// Needs YOUTUBE_API_KEY: a Google Cloud API key with the YouTube Data API v3 enabled. Without it the app hides the search
+// box and people paste a link instead. Each search uses about 101 of the free 10,000 daily quota units.
+const unescape = s => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
+const iso = d => { const [, h = 0, m = 0, sec = 0] = /^PT(?:(d+)H)?(?:(d+)M)?(?:(d+)S)?$/.exec(d || '') || []; return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`; };
 async function searchYouTubeVideos(query) {
-  const q = String(query || '').trim();
-  if (!q) return [];
-  try {
-    const res = await fetch('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Cookie': 'CONSENT=YES+cb'
-      }
-    });
-    const html = await res.text();
-    const m = html.match(/var ytInitialData = ({.*?});<\/script>/) || html.match(/window\["ytInitialData"\] = ({.*?});/);
-    if (!m) return [];
-    const data = JSON.parse(m[1]);
-    const contents = data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
-    let items = [];
-    for (const c of contents) {
-      if (c.itemSectionRenderer?.contents) { items = c.itemSectionRenderer.contents; break; }
-    }
-    const videos = [];
-    for (const it of items) {
-      const v = it.videoRenderer;
-      if (v?.videoId && v.title?.runs?.[0]?.text) {
-        videos.push({
-          id: v.videoId,
-          url: `https://www.youtube.com/watch?v=${v.videoId}`,
-          title: v.title.runs.map(r => r.text).join(''),
-          channel: v.ownerText?.runs?.[0]?.text || '',
-          duration: v.lengthText?.simpleText || ''
-        });
-        if (videos.length >= 4) break;
-      }
-    }
-    return videos;
-  } catch (e) {
-    console.warn('YouTube search fetch failed:', e.message);
-    return [];
-  }
+  const q = String(query || '').trim().slice(0, 200), key = process.env.YOUTUBE_API_KEY;
+  if (!q || !key) return [];
+  const yt = async (path, params) => {
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams({ ...params, key })}`);
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) throw new HttpError(502, `YouTube search failed: ${b.error?.message || r.status}`);
+    return b.items || [];
+  };
+  const found = await yt('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '4', q });
+  if (!found.length) return [];
+  const lengths = Object.fromEntries((await yt('videos', { part: 'contentDetails', id: found.map(v => v.id.videoId).join(',') }))
+    .map(v => [v.id, iso(v.contentDetails?.duration)]));
+  return found.map(v => ({ id: v.id.videoId, url: `https://www.youtube.com/watch?v=${v.id.videoId}`, title: unescape(v.snippet.title),
+    channel: unescape(v.snippet.channelTitle), duration: lengths[v.id.videoId] || '', thumb: v.snippet.thumbnails?.medium?.url || '' }));
 }
 
 // ---------- API ----------
@@ -97,7 +77,7 @@ async function api(req, res, url) {
 
   if (route === 'GET state') {
     const lvl = level(req);
-    return json(res, { level: lvl, hasKey: hasKey(), langs: LANGS,
+    return json(res, { level: lvl, hasKey: hasKey(), youtube: !!process.env.YOUTUBE_API_KEY, langs: LANGS,
       procedures: lvl ? await db.all('SELECT id, title, status, stage, created FROM procedures ORDER BY created DESC') : [],
       workers: lvl ? (await db.all('SELECT DISTINCT worker FROM runs ORDER BY worker')).map(r => r.worker) : [] });
   }
@@ -234,6 +214,7 @@ async function api(req, res, url) {
   }
 
   if (route === 'GET station-signal') { // Server-Sent Events stream for andon station lights and plant displays
+    need(req, 1); // it carries worker names and mistakes
     res.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache',
@@ -244,6 +225,15 @@ async function api(req, res, url) {
     stationListeners.add(listener);
     req.on('close', () => stationListeners.delete(listener));
     return;
+  }
+
+  const rf = m === 'GET' && seg[0] === 'runs' && UUID.test(seg[1] || '') && seg[2] === 'frames' && /^(\d{1,3})\.jpg$/.exec(seg[3] || '');
+  if (rf) { // the picture that confirmed a step in a coached run: a training record, so supervisors only
+    need(req, 2);
+    const jpeg = await getRunFrame(seg[1], +rf[1]);
+    if (!jpeg) throw new HttpError(404, 'Frame not found');
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
+    return res.end(jpeg);
   }
 
   if (route === 'GET export.json') { // Robot demonstration dataset export
@@ -311,14 +301,6 @@ const server = http.createServer(async (req, res) => {
       need(req, 1);
       const jpeg = await getFrame(f[1], +f[2]);
       if (!jpeg) throw new HttpError(404, 'Not found');
-      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
-      return res.end(jpeg);
-    }
-    const rf = /^\/api\/runs\/([0-9a-f-]{36})\/frames\/(\d{1,3})\.jpg$/.exec(url.pathname);
-    if (rf) {
-      need(req, 1);
-      const jpeg = await getRunFrame(rf[1], +rf[2]);
-      if (!jpeg) throw new HttpError(404, 'Frame not found');
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
       return res.end(jpeg);
     }

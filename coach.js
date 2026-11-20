@@ -123,7 +123,7 @@ export async function handleCoach(ws, runId) {
     const v = await verifyStep(p.steps[i], lastFrame);
     console.log(`run ${runId.slice(0, 8)} step ${i + 1} check by ${v.model || 'none'}: ${v.done ? 'yes' : 'no'}, ${v.reason}`);
     if (v.done) {
-      if (lastFrame) putRunFrame(runId, i + 1, lastFrame).catch(e => console.warn('Could not save confirmed run frame:', e.message));
+      if (lastFrame) putRunFrame(runId, i + 1, Buffer.from(lastFrame, 'base64')).catch(e => console.warn('Could not save confirmed run frame:', e.message));
       return '';
     }
     return v.busy ? 'Not confirmed: the picture could not be double-checked just now. Ask the trainee to keep the finished work steady in front of the camera, then check again.'

@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ustaad-test-'));
 const { applyToolCall } = await import('./coach.js');
-const { skillStatus, exportCsv, exportRobotDemo, db, searchProcedures, putFrame, getFrame, putRunFrame, getRunFrame, frameSteps, deleteProcedure, dashboard, getSetting, setSetting, getProcedure, GUIDED } = await import('./db.js');
+const { skillStatus, exportCsv, exportRobotDemo, db, searchProcedures, putFrame, getFrame, putRunFrame, getRunFrame, frameSteps, deleteProcedure, dashboard, getSetting, setSetting, getProcedure, GUIDED, workerId } = await import('./db.js');
 
 // ---------- step tracking ----------
 const s = { cur: 0, total: 3 };
@@ -91,12 +92,14 @@ assert.equal(await getFrame('p1', 1), null);
 assert.ok(await db.get(`SELECT id FROM runs WHERE id = 'r2'`));        // training records outlive the procedure
 
 // ---------- verified run pictures & robot demo export ----------
-await putRunFrame('r2', 1, jpeg);
-assert.deepEqual(await getRunFrame('r2', 1), jpeg);
+await putRunFrame('r2', 1, Buffer.from(jpeg.toString('base64'), 'base64')); // the coach saves camera frames that arrive as base64
+assert.deepEqual(await getRunFrame('r2', 1), jpeg);                            // and real JPEG bytes come back
 const robotDemos = await exportRobotDemo();
 assert.equal(robotDemos.format, 'ustaad_step_demonstration_dataset');
 assert.ok(robotDemos.total_demonstrations >= 1);
-assert.ok(robotDemos.demonstrations[0].trajectory_steps.length >= 0);
+const asha = robotDemos.demonstrations.find(x => x.run_id === 'r2');
+assert.equal(asha.worker_anonymized_id, workerId('Asha'));
+assert.notEqual(asha.worker_anonymized_id, crypto.createHash('sha256').update('Asha').digest('hex').slice(0, 12)); // not a guessable plain hash
 
 await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started) VALUES ('r1', 'gone', '=cmd()', 'hi', 'now')`);
 assert.ok((await exportCsv()).includes(`"'=cmd()"`)); // spreadsheet formulas in names are neutralised

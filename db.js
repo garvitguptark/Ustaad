@@ -229,6 +229,8 @@ export async function exportCsv() {
   return '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n');
 }
 
+export const workerId = name => crypto.createHmac('sha256', SECRET).update(String(name || 'anon')).digest('hex').slice(0, 12);
+
 // Exports step-labelled demonstration data for training automation cobots and robotics models
 export async function exportRobotDemo() {
   const demos = [];
@@ -267,7 +269,7 @@ export async function exportRobotDemo() {
     demos.push({
       run_id: r.id,
       task_title: r.proc_title || 'Procedure',
-      worker_anonymized_id: crypto.createHash('sha256').update(r.worker || 'anon').digest('hex').slice(0, 12),
+      worker_anonymized_id: workerId(r.worker), // keyed hash: stable per worker, but can't be reversed by guessing names
       language: r.lang,
       verified_by: r.guided ? 'trainee_guided_tap' : 'multimodal_gemini_camera',
       supervisor_signed_off: !!r.signed_by,

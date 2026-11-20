@@ -223,10 +223,10 @@ function capture() {
       <label class="drop"><input type="file" id="video" accept="video/*" capture="environment">
         <strong id="picked">Record or choose a video</strong><span class="muted small">Do the task at normal speed and say what you are doing, in any language. Keep it under 5 minutes.</span></label>
       <div>
-        <label for="yt">Or find a YouTube video</label>
+        <label for="yt">${S.youtube ? 'Or find a YouTube video' : 'Or paste a YouTube link'}</label>
         <div style="display:flex;gap:6px">
-          <input type="text" id="yt" inputmode="url" autocomplete="off" placeholder="Paste link or type to search YouTube…">
-          <button type="button" class="btn sm line" id="btnYtSearch" style="flex:none">Search</button>
+          <input type="text" id="yt" inputmode="url" autocomplete="off" placeholder="${S.youtube ? 'Paste link or type to search YouTube…' : 'https://www.youtube.com/watch?v=…'}">
+          ${S.youtube ? '<button type="button" class="btn sm line" id="btnYtSearch" style="flex:none">Search</button>' : ''}
         </div>
         <div id="ytBox" class="yt-results" hidden></div>
         <p class="muted small" style="margin-top:6px">The video must be public. Gemini watches it on YouTube, so step pictures are not added.</p>

@@ -8,6 +8,22 @@ Live AI coach for factory workers, in their own language, on an ordinary phone.
    If Gemini Live can't be reached, the coach switches to **guided mode**: the phone reads each step aloud and the trainee taps *Step done* or *Mistake*. Those runs are marked "Guided" for the supervisor and in the CSV, because no camera check confirmed them. Set `COACH_OFFLINE=1` to always use it.
 4. **Certify**: every run is logged step by step. A supervisor signs off, sees the skill matrix and the steps that cause mistakes, and exports training records as CSV.
 
+## On the shop floor
+
+- **Station QR cards.** Every procedure page shows a QR card to print and stick on the workstation. Scanning it (with the
+  app's **Scan QR** button or any phone camera) opens that task, ready to coach, so nobody types on a greasy screen.
+- **Andon station light.** Open `/light.html` on a tablet or wall screen at the station (same access code). It turns
+  amber while a step is in progress, green when a step is confirmed and red with the reason when the coach logs a
+  mistake. Set `ADVISORY_HOLD_WEBHOOK` to send the same "hold" as JSON to a station light or the line's PLC gateway.
+  This is an **advisory** signal: Ustaad is not a certified safety device (ISO 13849), so the plant's own safety system
+  decides whether to stop anything.
+- **Robot demonstration data.** Supervisors can export every completed run as step-labelled demonstrations
+  (`/api/export.json`): the task, each step's instruction, tools, safety warning, how long it took, the camera picture
+  that confirmed it, the mistakes made and corrected, and the sign-off. Workers appear only as a keyed pseudonym. This is
+  step-level data (what was done, when and what it looked like), not arm trajectories.
+- **YouTube search.** With `YOUTUBE_API_KEY` set, the "Film a task" screen searches YouTube (official Data API) and the
+  person picks one video to build a procedure from.
+
 ## Run it
 
 You need **Node.js 22.13 or newer** (it has the built-in SQLite this app uses) and **Git**.

@@ -102,11 +102,11 @@
         } else if (d.status === 'step_confirmed') {
           statusText.textContent = `Step ${d.step}/${d.total} Confirmed`;
           taskText.textContent = `${d.worker} · ${d.taskTitle}`;
-          detailText.textContent = '✓ Step verified on camera by Ustaad';
+          detailText.textContent = '✓ Step confirmed';
         } else if (d.status === 'completed') {
           statusText.textContent = 'Task Complete';
           taskText.textContent = `${d.worker} · ${d.taskTitle}`;
-          detailText.textContent = '✓ All steps verified. Awaiting supervisor sign-off.';
+          detailText.textContent = '✓ All steps done. Awaiting supervisor sign-off.';
         }
       } catch (err) {}
     };
