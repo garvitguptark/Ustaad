@@ -7,8 +7,19 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ustaad-test-'));
-const { applyToolCall } = await import('./coach.js');
-const { skillStatus, exportCsv, exportRobotDemo, db, searchProcedures, putFrame, getFrame, putRunFrame, getRunFrame, frameSteps, deleteProcedure, dashboard, getSetting, setSetting, getProcedure, GUIDED, workerId } = await import('./db.js');
+const { applyToolCall, NOT_COACHING, speechOnly } = await import('./coach.js');
+assert.equal(speechOnly('<no speech>{pause}'), '');
+assert.equal(speechOnly('नमस्ते! <no spe'), 'नमस्ते!');               // a marker split across pieces is held back until it closes
+assert.equal(speechOnly('**Step 2** place it [aside] --- now'), 'Step 2 place it now');
+
+// ---------- off-task coach replies are caught ----------
+for (const bad of ['** 「習慣了寵他，是我最溫柔的堅持。」 **', '**3. 簡約文藝版（適合IG排版、限動文字）**', '안녕하세요', 'Привет', 'مرحبا',
+  '**Assessing the image** I am checking step 1', '# Plan\nCall next_step'])
+  assert.ok(NOT_COACHING.test(bad), bad);
+for (const ok of ['स्वागत है! सबसे पहले अपनी सेफ्टी ग्लासेस पहन लीजिए।', 'சேஃப்டி கிளாசஸ் போட்டுக்கோங்க.', 'సేఫ్టీ గ్లాసెస్ పెట్టుకోండి.',
+  'সেফটি গ্লাস পরুন।', 'Tighten the bolt with the spanner, 5 Nm.', 'पायरी पूर्ण झाली, शाब्बास!', 'Café-style 2*3 joint'])
+  assert.ok(!NOT_COACHING.test(ok), ok);
+const { skillStatus, exportCsv, exportRobotDemo, db, searchProcedures, putFrame, getFrame, putRunFrame, getRunFrame, frameSteps, deleteProcedure, dashboard, getSetting, setSetting, getProcedure, GUIDED, workerId, rewordStep, stepsAt, stepStats, stepMistakes } = await import('./db.js');
 
 // ---------- step tracking ----------
 const s = { cur: 0, total: 3 };
@@ -100,6 +111,34 @@ assert.ok(robotDemos.total_demonstrations >= 1);
 const asha = robotDemos.demonstrations.find(x => x.run_id === 'r2');
 assert.equal(asha.worker_anonymized_id, workerId('Asha'));
 assert.notEqual(asha.worker_anonymized_id, crypto.createHash('sha256').update('Asha').digest('hex').slice(0, 12)); // not a guessable plain hash
+
+// ---------- self-improving steps ----------
+// A run with two mistakes on step 1, then the supervisor rewords step 1, then a clean run.
+await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started, cur, completed) VALUES ('s1', 'p2', 'Ravi', 'hi', '2026-02-01T00:00:00.000Z', 2, 1)`);
+for (const [kind, detail] of [['error', 'incorrect: joint not heated long enough'], ['error', 'incorrect: cold joint'], ['step', '']])
+  await db.run(`INSERT INTO events (run_id, t, kind, step, detail) VALUES ('s1', '2026-02-01T00:01:00.000Z', ?, 1, ?)`, kind, detail);
+assert.deepEqual((await stepMistakes('p2', 1)).sort(), ['incorrect: cold joint', 'incorrect: joint not heated long enough']);
+const oldWording = (await getProcedure('p2')).steps[0].instruction, newWording = 'Heat the joint for 3 seconds, then feed solder';
+const rw = await rewordStep('p2', 1, newWording, 'Meena');
+assert.equal(rw.version, 2);
+assert.deepEqual(rw.langs, ['hi']);                                              // stale translations are reported...
+assert.ok(!(await db.get(`SELECT lang FROM translations WHERE proc_id = 'p2'`))); // ...and removed
+const p2 = await getProcedure('p2');
+assert.equal(p2.steps[0].instruction, newWording);
+assert.deepEqual(p2.history.map(h => [h.version, h.step, h.before, h.after, h.by]), [[2, 1, oldWording, newWording, 'Meena']]);
+assert.equal((await rewordStep('p2', 1, newWording, 'Asha')).version, 2);        // the same wording again is not a new version
+await assert.rejects(rewordStep('p2', 9, 'Anything', 'Meena'));                   // no such step
+assert.deepEqual(stepsAt(p2, '2026-02-01T00:00:00.000Z').steps[0].instruction, oldWording); // earlier runs keep the old wording
+assert.equal(stepsAt(p2, '2026-02-01T00:00:00.000Z').version, 1);
+assert.equal(stepsAt(p2, '2999-01-01T00:00:00.000Z').version, 2);
+await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started, cur, completed) VALUES ('s2', 'p2', 'Ravi', 'hi', '2999-01-01T00:00:00.000Z', 2, 1)`);
+assert.deepEqual(await stepStats('p2', 1, p2.history[0].at), { before: { runs: 2, errors: 2 }, after: { runs: 1, errors: 0 } }); // r3 and s1, then s2
+const ps = (await dashboard()).problemSteps.find(x => x.procId === 'p2' && x.step === 1);
+assert.equal(ps.change.by, 'Meena');
+assert.deepEqual(ps.stats.after, { runs: 1, errors: 0 });
+const s1demo = (await exportRobotDemo()).demonstrations.find(x => x.run_id === 's1');
+assert.equal(s1demo.procedure_version, 1);                                         // the robot data records the wording that was coached
+assert.equal(s1demo.trajectory_steps[0].instruction, oldWording);
 
 await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started) VALUES ('r1', 'gone', '=cmd()', 'hi', 'now')`);
 assert.ok((await exportCsv()).includes(`"'=cmd()"`)); // spreadsheet formulas in names are neutralised

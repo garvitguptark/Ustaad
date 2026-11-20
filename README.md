@@ -5,6 +5,9 @@ Live AI coach for factory workers, in their own language, on an ordinary phone.
 1. **Capture**: a senior operator films a task once, or you paste a public YouTube link. Gemini writes the procedure, with a key frame for every step of an uploaded video. You tick which Gemini models to try, best first, and Ustaad asks before switching when one is busy.
 2. **Search**: find any task by name, tool or step, with typo tolerance and in any language a procedure has been translated into.
 3. **Coach**: a phone on a stand watches the trainee and talks them through each step in Hindi, Tamil, Marathi, Telugu, Bengali or English. It catches skipped steps, wrong order, mistakes and missing safety gear. A second model checks the camera picture before any step counts.
+   A reply that isn't coaching (another script such as Chinese, or chat-style markdown, which Live models occasionally
+   produce) is cut off before the trainee hears the rest, and the model is reminded of its language. `COACH_DEBUG=1`
+   logs what the coach heard and said, turn by turn.
    If Gemini Live can't be reached, the coach switches to **guided mode**: the phone reads each step aloud and the trainee taps *Step done* or *Mistake*. Those runs are marked "Guided" for the supervisor and in the CSV, because no camera check confirmed them. Set `COACH_OFFLINE=1` to always use it.
 4. **Certify**: every run is logged step by step. A supervisor signs off, sees the skill matrix and the steps that cause mistakes, and exports training records as CSV.
 
@@ -12,15 +15,23 @@ Live AI coach for factory workers, in their own language, on an ordinary phone.
 
 - **Station QR cards.** Every procedure page shows a QR card to print and stick on the workstation. Scanning it (with the
   app's **Scan QR** button or any phone camera) opens that task, ready to coach, so nobody types on a greasy screen.
-- **Andon station light.** Open `/light.html` on a tablet or wall screen at the station (same access code). It turns
-  amber while a step is in progress, green when a step is confirmed and red with the reason when the coach logs a
-  mistake. Set `ADVISORY_HOLD_WEBHOOK` to send the same "hold" as JSON to a station light or the line's PLC gateway.
-  This is an **advisory** signal: Ustaad is not a certified safety device (ISO 13849), so the plant's own safety system
-  decides whether to stop anything.
+  Set `PUBLIC_URL` to the address phones use (for example the Cloud Run URL); otherwise the card uses whatever address
+  the page was opened on, and warns when that is `localhost`.
+- **Andon station light.** Open `/light.html?proc=<task id>` (the card's **Station light** button) on a tablet or wall
+  screen at the station; it needs the access code once. It turns amber while a step is in progress, green when a step
+  is confirmed, red with the reason when the coach logs a mistake, and back to ready when a run stops. Without
+  `?proc=` it shows every station. Set `ADVISORY_HOLD_WEBHOOK` to send the same "hold" as JSON to a station light or
+  the line's PLC gateway. This is an **advisory** signal: Ustaad is not a certified safety device (ISO 13849), so the
+  plant's own safety system decides whether to stop anything.
+- **Procedures that improve themselves.** The Supervisor screen lists the steps that cause the most mistakes. For any
+  of them, Gemini suggests clearer wording from the mistakes the coach logged; the supervisor edits and approves it.
+  The procedure gets a new version with the change on record, translations are redone in the background, and the
+  screen shows mistakes per run before and after the change.
 - **Robot demonstration data.** Supervisors can export every completed run as step-labelled demonstrations
-  (`/api/export.json`): the task, each step's instruction, tools, safety warning, how long it took, the camera picture
-  that confirmed it, the mistakes made and corrected, and the sign-off. Workers appear only as a keyed pseudonym. This is
-  step-level data (what was done, when and what it looked like), not arm trajectories.
+  (`/api/export.json`): the task, the procedure version and each step's instruction as coached, tools, safety warning,
+  how long it took, the camera picture that confirmed it, the mistakes made and corrected, and the sign-off. Workers
+  appear only as a keyed pseudonym. This is step-level data (what was done, when and what it looked like), not arm
+  trajectories.
 - **YouTube search.** With `YOUTUBE_API_KEY` set, the "Film a task" screen searches YouTube (official Data API) and the
   person picks one video to build a procedure from.
 

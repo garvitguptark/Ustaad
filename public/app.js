@@ -74,9 +74,11 @@ const askUser = (box, q) => new Promise(resolve => {
 
 // ---------- earcon chimes & haptics ----------
 // Instant audio and vibration cues for noisy shop floors when looking away from the screen.
-function playEarcon(kind) {
+// Pass the coach's already-unlocked audio context where there is one: phones (iPhones especially) often refuse to play
+// from a new one that wasn't started by a tap.
+function playEarcon(kind, shared) {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = shared || new (window.AudioContext || window.webkitAudioContext)();
     const now = ctx.currentTime;
     if (kind === 'step' || kind === 'complete') {
       // Pleasant rising two-tone chime (587 Hz D5 -> 880 Hz A5)
@@ -101,7 +103,7 @@ function playEarcon(kind) {
       osc.start(now); osc.stop(now + 0.35);
       navigator.vibrate?.([150, 60, 150]);
     }
-    setTimeout(() => ctx.close().catch(() => {}), 600);
+    if (!shared) setTimeout(() => ctx.close().catch(() => {}), 600);
   } catch {}
 }
 
@@ -120,8 +122,8 @@ function renderQrSvg(url, dim = 200) {
 
 // Scans for QR code using device camera via native BarcodeDetector or returns null if unsupported
 async function startQrScanner(onDetected, onCancel) {
-  if (!('BarcodeDetector' in window)) {
-    const manual = prompt('Enter or paste QR code link / Task ID:');
+  if (!('BarcodeDetector' in window)) { // iPhones and most desktop browsers: their own camera app opens the QR link directly
+    const manual = prompt('This browser cannot scan codes. Scan the station QR with the phone\'s camera app instead, or paste its link here:');
     if (manual) onDetected(manual);
     else onCancel?.();
     return;
@@ -141,8 +143,10 @@ async function startQrScanner(onDetected, onCancel) {
     stopped = true;
     if (stream) stream.getTracks().forEach(t => t.stop());
     modal.remove();
+    window.removeEventListener('hashchange', stop);
   };
   closeBtn.onclick = () => { stop(); onCancel?.(); };
+  window.addEventListener('hashchange', stop); // the Android back button must not leave the camera running
 
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
@@ -159,7 +163,7 @@ async function startQrScanner(onDetected, onCancel) {
           return onDetected(codes[0].rawValue);
         }
       } catch {}
-      requestAnimationFrame(loop);
+      setTimeout(loop, 200); // five looks a second is plenty, and spares a cheap phone's battery
     };
     loop();
   } catch (err) {
@@ -394,19 +398,24 @@ async function procedure(id) {
     if (p.question) askUser($('#ask'), p.question).then(async choice => { await api(`procedures/${id}/answer`, { json: { choice } }).catch(() => {}); route(); });
     else if (p.status === 'processing' || p.status === 'waiting') { const t = setTimeout(route, 3000); cleanup = () => clearTimeout(t); }
   } else {
+    // A printed code must point somewhere a phone can reach: PUBLIC_URL when set, else the address this page was opened on.
+    const link = `${S.publicUrl || location.origin}/app#/train?proc=${p.id}`, localOnly = !S.publicUrl && /^(localhost|127\.|\[::1\])/.test(location.hostname);
     app.innerHTML = shell(p.title, `
       <div class="card stack"><div><label>Safety gear</label><div class="chips">${p.safety_gear.length ? p.safety_gear.map(g => `<span class="chip info">${esc(g)}</span>`).join('') : '<span class="muted">None listed</span>'}</div></div>
         ${p.model ? `<p class="small muted">Written by ${esc(p.model)}</p>` : ''}
         ${p.source ? `<p class="small muted">Written from <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">this YouTube video ↗</a></p>` : ''}
+        ${p.version > 1 ? `<p class="small muted">Version ${p.version}: reworded from trainees' mistakes (see Changes below)</p>` : ''}
         <a class="btn primary block" href="#/train/${p.id}">Coach someone on this</a>
         <div class="qr-card-wrap" id="stationCard">
           <p class="mono-label">Station QR Card</p>
           <strong style="margin-top:4px">${esc(p.title)}</strong>
-          <div id="qrOutput" style="display:grid;place-items:center;margin:10px 0">${renderQrSvg(location.origin + '/app#/train?proc=' + p.id)}</div>
+          <div id="qrOutput" style="display:grid;place-items:center;margin:10px 0">${renderQrSvg(link)}</div>
           <p class="small muted">Scan with any phone camera to start training on this station</p>
-          <div style="display:flex;gap:8px;margin-top:10px;width:100%">
-            <button class="btn sm line grow" onclick="window.print()">Print Station QR</button>
-            <button class="btn sm line" onclick="navigator.clipboard?.writeText('${esc(location.origin + '/app#/train?proc=' + p.id)}');this.textContent='Copied!';">Copy Link</button>
+          ${localOnly ? `<p class="small no-print" style="color:#C8321F;margin-top:6px">This code points to ${esc(location.host)}, which a phone cannot open. Set PUBLIC_URL in .env, or open the app through its public link, before printing.</p>` : ''}
+          <div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;width:100%">
+            <button type="button" class="btn sm grow" id="printQr">Print Station QR</button>
+            <button type="button" class="btn sm" id="copyQr">Copy Link</button>
+            <a class="btn sm" href="/light.html?proc=${p.id}" target="_blank" rel="noopener">Station light ↗</a>
           </div>
         </div>
       </div>
@@ -416,7 +425,12 @@ async function procedure(id) {
           ${s.tools?.length ? `<p class="meta">Tools: ${esc(s.tools.join(', '))}</p>` : ''}
           ${s.quality_check ? `<p class="meta">Check: ${esc(s.quality_check)}</p>` : ''}
           ${s.safety_warning ? `<p class="warn">⚠ ${esc(s.safety_warning)}</p>` : ''}</div></li>`).join('')}</ol></div>
+      ${p.history?.length ? `<div class="card"><h2>Changes</h2>${p.history.slice().reverse().map(h => `<div class="row"><div class="grow">
+        <strong>Version ${h.version} · step ${h.step}</strong><span class="muted small">${esc(new Date(h.at).toLocaleDateString())} · approved by ${esc(h.by)}</span>
+        <p class="small muted" style="margin-top:6px"><s>${esc(h.before)}</s></p><p class="small">${esc(h.after)}</p></div></div>`).join('')}</div>` : ''}
       ${S.level >= 2 ? '<button class="btn danger" id="del">Delete this procedure</button>' : ''}`);
+    $('#printQr').onclick = () => window.print();
+    $('#copyQr').onclick = e => { navigator.clipboard?.writeText(link).then(() => { e.target.textContent = 'Copied!'; }, () => prompt('Copy this link:', link)); };
   }
   const del = $('#del');
   if (del) del.onclick = async () => { if (confirm(`Delete "${p.title}"? Past training records are kept.`)) { await api(`procedures/${id}`, { method: 'DELETE' }); location.hash = '#/capture'; } };
@@ -514,7 +528,7 @@ const camera = () => ({ facingMode: store.get('facing') || 'user', width: { idea
 
 async function coach({ ctx, stream, proc, runId, lang }) {
   const t = T[lang], n = proc.steps.length, text = i => proc.local?.steps[i] || proc.steps[i];
-  let cur = 0, errors = 0, shown = 0, playAt = 0, captionDone = true, finished = false, over = false, guided = false, showTimer, wake, frames, orbTimer;
+  let cur = 0, errors = 0, shown = 0, playAt = 0, finished = false, over = false, guided = false, showTimer, wake, frames, orbTimer;
   const sources = new Set();
 
   app.innerHTML = `<div class="coach">
@@ -578,17 +592,16 @@ async function coach({ ctx, stream, proc, runId, lang }) {
     if (typeof e.data !== 'string') return play(e.data);
     const m = JSON.parse(e.data);
     if (m.type === 'ready') { cur = m.cur; drawProgress(); if (caption.textContent === t.connecting) caption.textContent = ''; }
-    if (m.type === 'caption') { caption.textContent = ((captionDone ? '' : caption.textContent) + m.text).slice(-220); captionDone = false; }
-    if (m.type === 'turn') captionDone = true;
-    if (m.type === 'interrupted') { hush(); captionDone = true; }
+    if (m.type === 'caption') caption.textContent = m.text.slice(-220); // the coach's whole reply so far
+    if (m.type === 'interrupted') { hush(); caption.textContent = ''; } // also used to drop an off-task reply
     if (m.type === 'status') caption.textContent = t.connecting;
     if (m.type === 'guided') { guided = true; cur = m.cur; drawProgress(); drawStep(cur); $('.c-guided').hidden = false; sayStep(cur); }
     if (m.type === 'step' || m.type === 'complete') {
-      cur = m.cur; flash('good'); playEarcon(m.type); drawProgress(); clearTimeout(showTimer);
+      cur = m.cur; flash('good'); playEarcon(m.type, ctx); drawProgress(); clearTimeout(showTimer);
       if (cur < n) { drawStep(cur); if (guided) sayStep(cur); }
     }
     if (m.type === 'error') {
-      errors++; flash('bad'); playEarcon('error'); drawProgress();
+      errors++; flash('bad'); playEarcon('error', ctx); drawProgress();
       if (guided) sayStep(cur);
     }
     if (m.type === 'card') { drawStep(m.step - 1); clearTimeout(showTimer); showTimer = setTimeout(() => shown !== cur && cur < n && drawStep(cur), 10000); }
@@ -651,6 +664,7 @@ async function supervisor() {
   const chip = s => s === 'certified' ? '<span class="chip good">Certified</span>' : s === 'awaiting sign-off' ? '<span class="chip wait">Awaiting sign-off</span>' : s ? '<span class="chip">In training</span>' : '<span class="muted">—</span>';
   const pending = d.runs.filter(r => r.completed && !r.signed_by), certified = d.matrix.reduce((a, w) => a + w.skills.filter(s => s === 'certified').length, 0);
   const maxErr = Math.max(1, ...d.problemSteps.map(s => s.errors)), date = s => s ? new Date(s).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const count = st => `${st.errors} mistake${st.errors === 1 ? '' : 's'} in ${st.runs} run${st.runs === 1 ? '' : 's'}`;
 
   app.innerHTML = shell('Supervisor', `
     <div class="stats"><div class="stat"><b>${d.matrix.length}</b><span>Workers trained</span></div><div class="stat"><b>${certified}</b><span>Certifications</span></div>
@@ -667,9 +681,13 @@ async function supervisor() {
       ${d.matrix.map(w => `<tr><td class="name">${esc(w.worker)}</td>${w.skills.map(s => `<td>${chip(s)}</td>`).join('')}</tr>`).join('')}</table></div>`
       : '<p class="muted">No coached runs yet. The matrix fills in as trainees are coached.</p>'}</div>
 
-    <div class="card"><h2>Steps that cause mistakes</h2>${d.problemSteps.length ? d.problemSteps.map(s => `<div class="hbar">
-      <div><strong>${esc(s.procedure)} · step ${s.step}</strong><br><span class="muted small">${esc(s.instruction)}</span></div><b>${s.errors}</b>
-      <div class="bar"><i style="width:${Math.round(100 * s.errors / maxErr)}%"></i></div></div>`).join('') : '<p class="muted">No corrections logged yet.</p>'}</div>
+    <div class="card"><h2>Steps that cause mistakes</h2>${d.problemSteps.length ? `<p class="muted small" style="margin-bottom:6px">Ustaad can suggest clearer wording for a step
+      from the mistakes trainees made on it. You read, edit and approve every change, then see whether mistakes fall.</p>` + d.problemSteps.map((s, i) => `<div class="hbar">
+      <div><strong>${esc(s.procedure)} · step ${s.step}</strong><br><span class="muted small">${esc(s.instruction)}</span><br>
+        <span class="small">${s.change ? `Reworded ${date(s.change.at)} by ${esc(s.change.by)}. Before: ${count(s.stats.before)} · since: ${count(s.stats.after)}`
+          : count(s.stats)}</span></div><b>${s.errors}</b>
+      <div class="bar"><i style="width:${Math.round(100 * s.errors / maxErr)}%"></i></div>
+      <div class="improve"><button type="button" class="btn sm" data-suggest="${i}">Suggest clearer wording</button></div></div>`).join('') : '<p class="muted">No corrections logged yet.</p>'}</div>
 
     <div class="card"><h2>Recent runs</h2>${d.runs.length ? `<div class="scroll"><table><tr><th>Worker</th><th>Task</th><th>When</th><th>Steps</th><th>Corrections</th><th>Status</th></tr>
       ${d.runs.slice(0, 30).map(r => `<tr><td class="name">${esc(r.worker)}</td><td>${esc(r.proc_title ?? 'Deleted')}</td><td>${date(r.started)}</td><td>${r.cur}</td><td>${r.errors}</td>
@@ -697,6 +715,27 @@ async function supervisor() {
     route();
   });
   $('#lock').onclick = async () => { await api('lock', { method: 'POST' }); location.hash = '#/'; };
+
+  // Self-improving steps: Gemini suggests wording from the logged mistakes; the supervisor edits and approves it.
+  app.querySelectorAll('[data-suggest]').forEach(b => b.onclick = async () => {
+    const s = d.problemSteps[b.dataset.suggest], box = b.parentElement;
+    b.disabled = true; b.textContent = 'Asking Gemini…';
+    let sug;
+    try { sug = await api(`procedures/${s.procId}/steps/${s.step}/suggest`, { method: 'POST' }); }
+    catch (e) { b.disabled = false; b.textContent = 'Suggest clearer wording'; return alert(e.message); }
+    box.innerHTML = `<label for="rw${b.dataset.suggest}">New wording for step ${s.step}</label>
+      <textarea id="rw${b.dataset.suggest}" rows="3" maxlength="300">${esc(sug.instruction)}</textarea>
+      <p class="muted small">${esc(sug.why)}${sug.mistakes ? ` (from ${sug.mistakes} logged mistake${sug.mistakes === 1 ? '' : 's'})` : ''}</p>
+      <div class="ask-btns"><button type="button" class="btn sm primary" data-use>Use this wording</button><button type="button" class="btn sm" data-cancel>Cancel</button></div>`;
+    box.querySelector('textarea').focus();
+    box.querySelector('[data-cancel]').onclick = () => route();
+    box.querySelector('[data-use]').onclick = async e => {
+      e.target.disabled = true;
+      const by = ($('#sup')?.value || store.get('supervisor') || '').trim() || 'Supervisor';
+      try { await api(`procedures/${s.procId}/steps/${s.step}`, { method: 'PUT', json: { instruction: box.querySelector('textarea').value, by } }); route(); }
+      catch (err) { e.target.disabled = false; alert(err.message); }
+    };
+  });
 
   api('settings').then(s => {
     const box = $('#models'); if (!box) return;

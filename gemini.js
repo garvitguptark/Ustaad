@@ -178,6 +178,27 @@ export async function verifyStep(step, jpegBase64) {
   return { done: false, busy: true, reason: 'the picture could not be checked right now' };
 }
 
+// Suggests clearer wording for a step that keeps causing mistakes, from the mistakes the coach logged on it.
+// A supervisor reads, edits and approves it; nothing changes on its own.
+export async function suggestRewording(p, n, mistakes) {
+  const s = p.steps[n - 1], details = [...new Set(mistakes.filter(d => d && !/marked by the trainee/.test(d)))].slice(0, 20);
+  const res = await generate(ai(), {
+    model: process.env.MODEL_TRANSLATE || FALLBACKS[0],
+    contents: `You improve factory work instructions for first-time workers. Trainees keep making mistakes on one step of "${p.title}".\n` +
+      `Step ${n}: "${s.instruction}"\n` +
+      (n > 1 ? `The step before it: "${p.steps[n - 2].instruction}"\n` : '') + (p.steps[n] ? `The step after it: "${p.steps[n].instruction}"\n` : '') +
+      (s.what_it_looks_like ? `Done right, it looks like: "${s.what_it_looks_like}"\n` : '') + (s.quality_check ? `Quality check: "${s.quality_check}"\n` : '') +
+      (details.length ? `Mistakes the coach logged on this step:\n- ${details.join('\n- ')}\n` : 'Trainees often get this step wrong, but no details were logged.\n') +
+      'Rewrite only this step\'s instruction so these mistakes stop happening: one or two short, plain English sentences in the imperative, ' +
+      'the same physical action, no new steps. Keep tool names and exact numbers (sizes, counts, torque). Saying what "right" looks like is fine. ' +
+      'Then give the reason in one short sentence.',
+    config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT,
+      properties: { instruction: { type: Type.STRING }, why: { type: Type.STRING } }, required: ['instruction', 'why'] } },
+  }, 30000);
+  const out = JSON.parse(res.text);
+  return { instruction: String(out.instruction || '').trim().slice(0, 300), why: String(out.why || '').trim().slice(0, 300), mistakes: details.length };
+}
+
 // Returns the worker-facing text of a procedure in another language, in the same shape and order.
 export async function translateProcedure(p, lang) {
   const src = { title: p.title, safety_gear: p.safety_gear, steps: p.steps.map(s => ({ instruction: s.instruction, quality_check: s.quality_check || '', safety_warning: s.safety_warning || '' })) };

@@ -171,9 +171,57 @@ export function skillStatus(runs) {
   return runs.length ? 'in training' : '';
 }
 
+export const putTranslation = (procId, lang, data) =>
+  db.run('INSERT INTO translations (proc_id, lang, data) VALUES (?, ?, ?) ON CONFLICT (proc_id, lang) DO UPDATE SET data = excluded.data', procId, lang, JSON.stringify(data));
+
+// ---------- self-improving procedures ----------
+// A supervisor can reword a step that keeps causing mistakes. Every change is kept in the procedure's own JSON
+// (version, history), so no new table, and old runs can still be judged against the wording they were coached with.
+
+// The steps as they were worded at a given time: changes made after it are undone, newest first.
+export function stepsAt(p, when) {
+  const steps = (p.steps || []).map(s => ({ ...s }));
+  let version = p.version || 1;
+  for (const h of [...(p.history || [])].reverse()) {
+    if (h.at <= when) break;
+    if (steps[h.step - 1]) steps[h.step - 1].instruction = h.before;
+    version--;
+  }
+  return { steps, version };
+}
+
+// Mistakes logged on one step, newest first: what a clearer instruction has to prevent.
+export const stepMistakes = async (procId, step) => (await db.all(`SELECT e.detail FROM events e JOIN runs r ON r.id = e.run_id
+  WHERE r.proc_id = ? AND e.step = ? AND e.kind = 'error' ORDER BY e.id DESC LIMIT 30`, procId, step)).map(r => r.detail);
+
+// Mistakes on a step against the runs that reached it. With `since` (the step's last rewording), split into before and after.
+export async function stepStats(procId, step, since = '') {
+  const rows = await db.all(`SELECT r.started, (SELECT CAST(COUNT(*) AS INTEGER) FROM events e WHERE e.run_id = r.id AND e.kind = 'error' AND e.step = ?) AS errors
+    FROM runs r WHERE r.proc_id = ? AND r.cur >= ?`, step, procId, step - 1);
+  const sum = list => ({ runs: list.length, errors: list.reduce((a, r) => a + Number(r.errors), 0) });
+  return since ? { before: sum(rows.filter(r => r.started < since)), after: sum(rows.filter(r => r.started >= since)) } : sum(rows);
+}
+
+// Rewords one step and records the change. Saved translations no longer match, so they are deleted; their languages
+// are returned so the caller can translate again.
+// ponytail: read-modify-write without a lock; two supervisors rewording the same procedure in the same second could lose one change.
+export async function rewordStep(procId, n, instruction, by) {
+  const r = await db.get('SELECT data FROM procedures WHERE id = ?', procId), p = r && JSON.parse(r.data);
+  if (!p?.steps?.[n - 1]) throw new Error('No such step');
+  const before = p.steps[n - 1].instruction;
+  if (before === instruction) return { version: p.version || 1, langs: [] };
+  p.version = (p.version || 1) + 1;
+  (p.history ||= []).push({ version: p.version, step: n, before, after: instruction, at: now(), by });
+  p.steps[n - 1].instruction = instruction;
+  await db.run('UPDATE procedures SET data = ? WHERE id = ?', JSON.stringify(p), procId);
+  const langs = (await db.all('SELECT lang FROM translations WHERE proc_id = ?', procId)).map(t => t.lang);
+  await db.run('DELETE FROM translations WHERE proc_id = ?', procId);
+  return { version: p.version, langs };
+}
+
 export async function dashboard() {
   const procs = (await db.all(`SELECT id, title, data FROM procedures WHERE status = 'ready' ORDER BY created`))
-    .map(p => ({ id: p.id, title: p.title, steps: JSON.parse(p.data).steps }));
+    .map(p => { const data = JSON.parse(p.data); return { id: p.id, title: p.title, steps: data.steps, history: data.history || [] }; });
   const runs = await db.all(`SELECT r.*, p.title AS proc_title,
       (SELECT CAST(COUNT(*) AS INTEGER) FROM events e WHERE e.run_id = r.id AND e.kind = 'error') AS errors, ${isGuided}
     FROM runs r LEFT JOIN procedures p ON p.id = r.proc_id ORDER BY r.started DESC`);
@@ -181,10 +229,14 @@ export async function dashboard() {
   const matrix = workers.map(w => ({ worker: w, skills: procs.map(p => skillStatus(runs.filter(r => r.worker === w && r.proc_id === p.id))) }));
   const errs = await db.all(`SELECT r.proc_id, e.step, CAST(COUNT(*) AS INTEGER) AS n FROM events e JOIN runs r ON r.id = e.run_id
     WHERE e.kind = 'error' AND e.step IS NOT NULL GROUP BY r.proc_id, e.step ORDER BY n DESC`);
-  const problemSteps = errs.slice(0, 8).map(e => {
+  const problemSteps = [];
+  for (const e of errs.slice(0, 8)) {
     const p = procs.find(x => x.id === e.proc_id);
-    return p && { procedure: p.title, step: e.step, instruction: p.steps[e.step - 1]?.instruction || '', errors: e.n };
-  }).filter(Boolean);
+    if (!p) continue;
+    const change = p.history.findLast(h => h.step === e.step); // its latest rewording, if any
+    problemSteps.push({ procId: p.id, procedure: p.title, step: e.step, instruction: p.steps[e.step - 1]?.instruction || '', errors: e.n,
+      stats: await stepStats(p.id, e.step, change?.at), change: change && { at: change.at, by: change.by, before: change.before, version: change.version } });
+  }
   const leads = await db.all('SELECT * FROM leads ORDER BY id DESC LIMIT 50');
   return { procedures: procs.map(p => ({ id: p.id, title: p.title, steps: p.steps.length })), runs, matrix, problemSteps, leads };
 }
@@ -241,6 +293,7 @@ export async function exportRobotDemo() {
     const confirmedFrames = new Set(runFrameRows.map(x => Number(x.step)));
 
     const procData = r.data ? JSON.parse(r.data) : { steps: [], safety_gear: [] };
+    const asCoached = stepsAt(procData, r.started); // the wording this run was coached with, before any later rewording
     const stepEvents = events.filter(e => e.kind === 'step' && e.step != null);
     const errorEvents = events.filter(e => e.kind === 'error');
 
@@ -248,7 +301,7 @@ export async function exportRobotDemo() {
     const stepsData = [];
     for (const se of stepEvents) {
       const stepIdx = se.step - 1;
-      const stepMeta = procData.steps?.[stepIdx] || {};
+      const stepMeta = asCoached.steps[stepIdx] || {};
       const stepTime = se.t ? new Date(se.t).getTime() : NaN;
       const durationSec = (!isNaN(prevTime) && !isNaN(stepTime) && stepTime >= prevTime) ? Math.round((stepTime - prevTime) / 1000) : null;
       prevTime = stepTime;
@@ -269,6 +322,7 @@ export async function exportRobotDemo() {
     demos.push({
       run_id: r.id,
       task_title: r.proc_title || 'Procedure',
+      procedure_version: asCoached.version,
       worker_anonymized_id: workerId(r.worker), // keyed hash: stable per worker, but can't be reversed by guessing names
       language: r.lang,
       verified_by: r.guided ? 'trainee_guided_tap' : 'multimodal_gemini_camera',

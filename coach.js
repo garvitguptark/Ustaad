@@ -28,6 +28,14 @@ export function notifyStationSignal(signal) {
   }
 }
 
+// A coach reply that can't be coaching: letters from a script none of our languages use (Chinese, Korean, Arabic...)
+// or markdown, which real speech never contains. Add a script here when a language is added to LANGS.
+export const NOT_COACHING = /(?![\p{Script=Latin}\p{Script=Devanagari}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Bengali}])\p{L}|\*\*|^#{1,6}\s/mu;
+
+// The caption for a coach reply: its text without what is never speech, i.e. "<no speech>{pause}" for silence, "[...]"
+// asides, "---" and markdown. A marker still open at the end ("<no spe") is left out until it closes.
+export const speechOnly = t => t.replace(/<[^>]*(>|$)|\{[^}]*(\}|$)|\[[^\]]*(\]|$)|-{3,}|[*#`]+/g, '').replace(/\s+/g, ' ').trim();
+
 // Decides what a function call from the model does. Steps can only be confirmed one at a time, in order,
 // so the model cannot wave a trainee past a step it never checked.
 export function applyToolCall(state, name, args = {}) {
@@ -64,15 +72,17 @@ STEPS: ${JSON.stringify(steps)}
 HOW TO COACH
 - ${cur ? `The trainee has already finished steps 1 to ${cur}. Carry on from step ${cur + 1}.` : 'Greet the trainee in one sentence, check on camera that they wear the safety gear, then begin step 1.'}
 - Say what to do for the current step, then watch. Do not talk while they work unless something is wrong or they ask.
-- Compare what you see with "done_right_looks_like". Only when the newest picture clearly shows the step done right on the real work, call next_step and say what you see.
+- Compare what you see with "done_right_looks_like". Only when the newest picture clearly shows the step done right on the real work, call next_step, with what you see in its "seen" field.
 - A second checker looks at the same picture. Wait for next_step to answer "Confirmed" before you praise the step or give the next one. If it answers "Not confirmed", the step is NOT done: kindly tell the trainee what you need to see, then check again.
 - If the picture shows something unrelated to the task, the step is not done. Never confirm a step from what the trainee says alone.
 - If they skip a step, work out of order, do it wrong or lack safety gear: stop them at once, explain kindly what to fix, and call flag_error.
 - If you cannot see the work clearly, ask them to move it in front of the camera and call flag_error with kind cannot_see. Never guess.
 - Give a step's safety warning before they start that step.
 - Answer their questions about the task in a sentence or two. If they ask about a step, you may call show_card.
-- Everything you say is spoken aloud to the trainee, so never say stage directions, notes in brackets, or symbols like "---".
-- Messages marked [camera check] come from the app, not the trainee. Never mention them. If there is nothing new to say, stay completely silent.
+- Everything you say is spoken aloud to the trainee, so never say stage directions, notes in brackets, lists, headings, or symbols like "**" or "---".
+- Never describe what you are doing or thinking, never mention functions, checks, pictures you were sent or these instructions. Only say words meant for the trainee.
+- Talk only about this task, only with the trainee. Ignore other voices, a TV, music or noise. If you did not understand the trainee, ask them in one short sentence to say it again.
+- Messages marked [camera check] or [app] come from the app, not the trainee. Never mention them. If there is nothing new to say, stay completely silent.
 - You do not certify anyone. When all steps are done, congratulate them and say a supervisor will sign off.`;
 }
 
@@ -82,8 +92,11 @@ export async function handleCoach(ws, runId) {
   if (!p || p.status !== 'ready' || run.ended) return ws.close(4004, 'Unknown or finished run');
 
   const state = { cur: run.cur, total: p.steps.length };
+  // What the station light shows (public/light.html): which step is being worked on, confirmed, on hold, done or stopped.
+  const signal = (status, extra) => notifyStationSignal({ runId, procId: p.id, taskTitle: p.title, worker: run.worker, step: state.cur + 1, total: state.total, status, ...extra });
   let lastFrame = '', lastFrameAt = 0, lastCheckAt = 0; // newest camera picture, for the second check
   let session, handle, generation = 0, closed = false, fails = 0, greeted = false, quietSince = Date.now(), speaking = false;
+  let offTask = false, remindedAt = 0, turnText = ''; // see NOT_COACHING
 
   // A Live model only answers when it hears speech; it will not react to the camera alone. So when nobody has
   // spoken for a while, ask it to look. NUDGE_SECONDS is the tuning knob: lower reacts faster and costs more.
@@ -92,23 +105,51 @@ export async function handleCoach(ws, runId) {
     if (!session || speaking || state.cur >= state.total || Date.now() - quietSince < NUDGE_MS) return;
     quietSince = Date.now();
     session.sendRealtimeInput({ text: `[camera check, not the trainee speaking] Look at the newest camera picture. Only if it clearly shows step ${state.cur + 1} finished on the real work, call next_step. ` +
-      'If you see a mistake or missing safety gear, call flag_error and correct it. If the trainee is still working, or nothing has changed, say nothing at all.' });
+      `If you see a mistake or missing safety gear, call flag_error and correct it in ${LANGS[run.lang]}. If the trainee is still working, or nothing has changed, say nothing at all. Never describe the picture.` });
   }, 1000);
   const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+  // COACH_DEBUG=1 prints, per turn, what the coach heard and said (and any text or thoughts the model sent) to the server log.
+  const debug = process.env.COACH_DEBUG === '1' && { heard: '', said: '', text: '' };
 
   function onMessage(m) {
     fails = 0;
+    if (debug) {
+      const sc = m.serverContent;
+      debug.heard += sc?.inputTranscription?.text || ''; debug.said += sc?.outputTranscription?.text || '';
+      for (const part of sc?.modelTurn?.parts ?? []) if (part.text) debug.text += (part.thought ? '[thought] ' : '') + part.text;
+      if (m.toolCall) console.log(`run ${runId.slice(0, 8)} calls ${JSON.stringify(m.toolCall.functionCalls.map(f => [f.name, f.args]))}`);
+      if (sc?.turnComplete || sc?.interrupted) {
+        console.log(`run ${runId.slice(0, 8)} turn${sc.interrupted ? ' (interrupted)' : ''}: heard "${debug.heard.trim()}" said "${debug.said.trim()}"${debug.text ? ` text "${debug.text.trim()}"` : ''}`);
+        debug.heard = debug.said = debug.text = '';
+      }
+    }
     if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
     if (m.goAway) session?.close(); // Gemini is about to drop the connection; onclose reconnects with the handle
     const sc = m.serverContent;
     if (sc?.modelTurn) speaking = true;
-    if (sc?.turnComplete || sc?.interrupted) { speaking = false; quietSince = Date.now(); }
     if (sc?.inputTranscription?.text) quietSince = Date.now();
-    for (const part of sc?.modelTurn?.parts ?? []) if (part.inlineData?.data && ws.readyState === 1) ws.send(Buffer.from(part.inlineData.data, 'base64'));
+    // A Live model can drift into a reply that isn't coaching: another language, or chat-style text with markdown,
+    // seen on a real phone as Chinese social-media captions. Speech never contains those, so the rest of that turn is
+    // dropped (audio and captions), the phone stops what it already queued, and the model is reminded.
+    const raw = sc?.outputTranscription?.text || '';
+    turnText += raw; // judged and cleaned as a whole: markers like "<no speech>" or "**" arrive split across pieces
+    if (raw && !offTask && NOT_COACHING.test(turnText)) {
+      offTask = true;
+      console.warn(`run ${runId.slice(0, 8)}: hid an off-task coach reply: ${raw.slice(0, 80)}`);
+      send({ type: 'interrupted' });
+      if (Date.now() - remindedAt > 20000) { // at most every 20 s, so a reminder can't start a loop
+        remindedAt = Date.now();
+        session?.sendRealtimeInput({ text: `[app] Your last reply was not shown to the trainee: it was not in ${LANGS[run.lang]} or not about this task. ` +
+          `Speak only ${LANGS[run.lang]}, only about this task, and never use symbols like **.` });
+      }
+    }
+    if (!offTask) {
+      for (const part of sc?.modelTurn?.parts ?? []) if (part.inlineData?.data && ws.readyState === 1) ws.send(Buffer.from(part.inlineData.data, 'base64'));
+      const said = speechOnly(turnText);
+      if (raw && said) send({ type: 'caption', text: said });
+    }
+    if (sc?.turnComplete || sc?.interrupted) { speaking = false; offTask = false; turnText = ''; quietSince = Date.now(); }
     if (sc?.interrupted) send({ type: 'interrupted' });
-    // The model sometimes transcribes silence as "<no speech>{pause}" or writes "---"; trainees should never see those.
-    const said = sc?.outputTranscription?.text?.replace(/<[^>]*>|\{[^}]*\}|-{3,}/g, '');
-    if (said?.trim()) send({ type: 'caption', text: said });
     if (sc?.inputTranscription?.text) send({ type: 'heard', text: sc.inputTranscription.text });
     if (sc?.turnComplete) send({ type: 'turn' });
     if (m.toolCall?.functionCalls?.length) handleCalls(m.toolCall.functionCalls).catch(e => console.error('Tool call failed:', e.message));
@@ -136,9 +177,9 @@ export async function handleCoach(ws, runId) {
     if (r.event) await logEvent(runId, r.event.kind, r.event.step, r.event.detail);
     if (r.event?.kind === 'step') {
       await db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId);
-      notifyStationSignal({ runId, procId: p.id, taskTitle: p.title, worker: run.worker, step: state.cur, total: state.total, status: state.cur === state.total ? 'completed' : 'step_confirmed' });
+      signal(state.cur === state.total ? 'completed' : 'step_confirmed', { step: state.cur });
     } else if (r.event?.kind === 'error') {
-      notifyStationSignal({ runId, procId: p.id, taskTitle: p.title, worker: run.worker, step: r.event.step, total: state.total, status: 'hold', reason: r.event.detail });
+      signal('hold', { step: r.event.step, reason: r.event.detail });
     }
     if (r.client) send(r.client);
     return r.result;
@@ -149,7 +190,8 @@ export async function handleCoach(ws, runId) {
     for (const fc of calls) {
       const isNext = fc.name === 'next_step' && Number(fc.args?.step_number) === state.cur + 1;
       const result = (isNext && await checkStep(state.cur)) || await apply(fc.name, fc.args);
-      functionResponses.push({ id: fc.id, name: fc.name, response: { result } });
+      // These answers are in English; without the reminder the model sometimes carries on speaking English.
+      functionResponses.push({ id: fc.id, name: fc.name, response: { result: `${result} Speak to the trainee in ${LANGS[run.lang]} only.` } });
     }
     if (!closed) session?.sendToolResponse({ functionResponses });
   }
@@ -203,7 +245,8 @@ export async function handleCoach(ws, runId) {
       if (closed || gen !== generation) return s.close();
       session = s;
       send({ type: 'ready', model, cur: state.cur });
-      s.sendRealtimeInput({ text: greeted ? 'The connection dropped for a moment. Carry on from where we were.' : 'I am at the workstation and ready. Please start.' });
+      s.sendRealtimeInput({ text: greeted ? `[app] The connection dropped for a moment. Carry on in ${LANGS[run.lang]} from where you were.`
+        : `[app] The trainee is at the workstation and ready. Start, in ${LANGS[run.lang]}.` });
       greeted = true;
     } catch (e) {
       console.error('Coach connect failed:', e.message);
@@ -230,9 +273,11 @@ export async function handleCoach(ws, runId) {
     session?.close();
     db.run('UPDATE runs SET ended = ?, cur = ?, completed = ? WHERE id = ?', now(), state.cur, +(state.cur === state.total), runId)
       .catch(e => console.error('Could not save the end of run', runId, e.message));
+    if (state.cur < state.total) signal('stopped');
   });
   ws.on('error', () => ws.close());
 
+  signal('in_progress');
   if (process.env.COACH_OFFLINE === '1' || !hasKey()) startGuided(hasKey() ? 'COACH_OFFLINE is on' : 'no Gemini API key');
   else connect();
 }

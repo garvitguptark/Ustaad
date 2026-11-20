@@ -185,4 +185,9 @@ label.model strong { overflow-wrap: anywhere; }
   body * { visibility: hidden; }
   .qr-card-wrap, .qr-card-wrap * { visibility: visible; }
   .qr-card-wrap { position: absolute; left: 0; top: 0; width: 100%; border: 2px solid #000; }
+  .qr-card-wrap .no-print { display: none; }
 }
+/* Supervisor: suggested rewording of a step that keeps causing mistakes */
+.improve { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 4px; }
+.improve textarea { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; resize: vertical; }
+.improve .btn { justify-self: start; }

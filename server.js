@@ -6,8 +6,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, exportRobotDemo, searchProcedures, putFrame, getFrame, getRunFrame, frameSteps, deleteProcedure } from './db.js';
-import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId, rankModels } from './gemini.js';
+import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, exportRobotDemo, searchProcedures, putFrame, getFrame, getRunFrame, frameSteps, deleteProcedure, putTranslation, stepMistakes, rewordStep } from './db.js';
+import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId, rankModels, suggestRewording } from './gemini.js';
 import { handleCoach, stationListeners, notifyStationSignal } from './coach.js';
 
 const PORT = +process.env.PORT || 8000;
@@ -77,7 +77,7 @@ async function api(req, res, url) {
 
   if (route === 'GET state') {
     const lvl = level(req);
-    return json(res, { level: lvl, hasKey: hasKey(), youtube: !!process.env.YOUTUBE_API_KEY, langs: LANGS,
+    return json(res, { level: lvl, hasKey: hasKey(), youtube: !!process.env.YOUTUBE_API_KEY, publicUrl: (process.env.PUBLIC_URL || '').replace(/\/+$/, ''), langs: LANGS,
       procedures: lvl ? await db.all('SELECT id, title, status, stage, created FROM procedures ORDER BY created DESC') : [],
       workers: lvl ? (await db.all('SELECT DISTINCT worker FROM runs ORDER BY worker')).map(r => r.worker) : [] });
   }
@@ -166,7 +166,7 @@ async function api(req, res, url) {
         const row = await db.get('SELECT data FROM translations WHERE proc_id = ? AND lang = ?', p.id, lang);
         try {
           p.local = row ? JSON.parse(row.data) : await translateProcedure(p, lang);
-          if (!row) await db.run('INSERT INTO translations (proc_id, lang, data) VALUES (?, ?, ?) ON CONFLICT (proc_id, lang) DO UPDATE SET data = excluded.data', p.id, lang, JSON.stringify(p.local));
+          if (!row) await putTranslation(p.id, lang, p.local);
         } catch (e) { console.error('Translation failed:', e.message); } // the coach still speaks the language; cards fall back to English
       }
       return json(res, p);
@@ -179,6 +179,26 @@ async function api(req, res, url) {
       if (img[0] !== 0xff || img[1] !== 0xd8) throw new HttpError(400, 'Not a JPEG');
       await putFrame(p.id, n, img);
       return json(res, { ok: true });
+    }
+    if (seg[2] === 'steps') { // a supervisor rewords a step that keeps causing mistakes (Supervisor screen)
+      need(req, 2);
+      const n = +seg[3];
+      if (p.status !== 'ready' || !(Number.isInteger(n) && n >= 1 && n <= p.steps.length)) throw new HttpError(400, 'No such step');
+      if (m === 'POST' && seg[4] === 'suggest') {
+        if (!hasKey()) throw new HttpError(503, 'The server has no Gemini API key, so it cannot suggest wording.');
+        try { return json(res, await suggestRewording(p, n, await stepMistakes(p.id, n))); }
+        catch (e) { throw new HttpError(503, e.message); } // e.g. every model busy: show why instead of "Server error"
+      }
+      if (m === 'PUT' && !seg[4]) {
+        const b = await readJson(req), text = String(b.instruction || '').replace(/\s+/g, ' ').trim();
+        if (text.length < 3 || text.length > 300) throw new HttpError(400, 'Write the new instruction in 3 to 300 characters.');
+        const { version, langs } = await rewordStep(p.id, n, text, String(b.by || '').trim().slice(0, 80) || 'Supervisor');
+        // Translate again in the background, so the next trainee in Hindi or Tamil doesn't wait for it.
+        if (langs.length && hasKey()) getProcedure(p.id).then(async q => {
+          for (const lang of langs) await translateProcedure(q, lang).then(t => putTranslation(q.id, lang, t)).catch(e => console.error('Translation failed:', e.message));
+        });
+        return json(res, { ok: true, version });
+      }
     }
     if (m === 'DELETE' && !seg[2]) {
       need(req, 2);
@@ -223,7 +243,8 @@ async function api(req, res, url) {
     res.write('data: {"status":"ready","t":"' + now() + '"}\n\n');
     const listener = signal => res.write(`data: ${JSON.stringify(signal)}\n\n`);
     stationListeners.add(listener);
-    req.on('close', () => stationListeners.delete(listener));
+    const ping = setInterval(() => res.write(': ping\n\n'), 25000); // proxies and tunnels drop connections that stay silent
+    req.on('close', () => { stationListeners.delete(listener); clearInterval(ping); });
     return;
   }
 

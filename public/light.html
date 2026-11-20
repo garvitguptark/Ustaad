@@ -56,13 +56,20 @@
   body.status-hold .status-label { color: #ff7b72; }
   body.status-hold .detail-box { background: #3b1212; border-color: #f85149; color: #ffc8c8; font-weight: 600; }
 
+  body.status-completed { background: var(--bg-ready); }
+  body.status-completed .status-label { color: #56d364; }
+  body.status-in_progress { background: var(--bg-step); }
+  body.status-in_progress .beacon { background: var(--badge-step); box-shadow: 0 0 100px var(--glow-step); color: var(--badge-step); }
+  body.status-in_progress .status-label { color: #fbbf24; }
+  .detail-box a { color: inherit; }
+
   footer { display: flex; justify-content: space-between; font-size: 13px; color: #888; border-top: 1px solid #333; padding-top: 14px; font-family: 'JetBrains Mono', monospace; }
 </style>
 </head>
 <body class="status-ready">
   <header>
     <div class="logo">Ustaad<span>उस्ताद</span> · Line Andon</div>
-    <div class="station-badge" id="stationId">STATION-01 · LIVE FEED</div>
+    <div class="station-badge" id="stationId">ALL STATIONS</div>
   </header>
 
   <main>
@@ -71,13 +78,13 @@
       <div class="pulse-ring"></div>
     </div>
     <h1 class="status-label" id="statusText">Station Ready</h1>
-    <p class="task-meta" id="taskText">Waiting for operator or active coaching session</p>
-    <div class="detail-box" id="detailText">Advisory signal active · Dual camera verification enabled</div>
+    <p class="task-meta" id="taskText">Waiting for the next trainee</p>
+    <div class="detail-box" id="detailText">Turns red when the coach logs a mistake, green when a step is confirmed</div>
   </main>
 
   <footer>
-    <span>PLC Advisory Signal: OK (Listening on SSE)</span>
-    <span id="lastPing">Connected</span>
+    <span>Advisory signal only · the line's own safety system decides whether anything stops</span>
+    <span id="lastPing">Connecting…</span>
   </footer>
 
   <script>
@@ -87,30 +94,43 @@
     const detailText = document.getElementById('detailText');
     const lastPing = document.getElementById('lastPing');
 
+    // /light.html?proc=<task id> shows one station (the one task done there); without it, every coaching session in the plant.
+    const station = new URLSearchParams(location.search).get('proc');
+    let later;
+    const show = (status, title, task, detail) => {
+      clearTimeout(later);
+      body.className = 'status-' + status;
+      statusText.textContent = title; taskText.textContent = task; detailText.textContent = detail;
+    };
+    const ready = () => show('ready', 'Station Ready', 'Waiting for the next trainee', 'Turns red when the coach logs a mistake, green when a step is confirmed');
+
     const evSource = new EventSource('/api/station-signal');
     evSource.onmessage = e => {
       try {
         const d = JSON.parse(e.data);
-        lastPing.textContent = 'Signal: ' + new Date().toLocaleTimeString();
-        if (d.status === 'ready') return;
-
-        body.className = 'status-' + d.status;
-        if (d.status === 'hold') {
-          statusText.textContent = 'Advisory Hold';
-          taskText.textContent = `${d.worker || 'Operator'} · ${d.taskTitle || 'Task'} (Step ${d.step}/${d.total})`;
-          detailText.textContent = '⚠ ' + (d.reason || 'Check workstation safety & step verification');
-        } else if (d.status === 'step_confirmed') {
-          statusText.textContent = `Step ${d.step}/${d.total} Confirmed`;
-          taskText.textContent = `${d.worker} · ${d.taskTitle}`;
-          detailText.textContent = '✓ Step confirmed';
-        } else if (d.status === 'completed') {
-          statusText.textContent = 'Task Complete';
-          taskText.textContent = `${d.worker} · ${d.taskTitle}`;
-          detailText.textContent = '✓ All steps done. Awaiting supervisor sign-off.';
-        }
+        lastPing.textContent = 'Live · ' + new Date().toLocaleTimeString();
+        if (d.status === 'ready' || (station && d.procId !== station)) return;
+        if (station) document.getElementById('stationId').textContent = d.taskTitle;
+        const who = `${d.worker || 'Operator'} · ${d.taskTitle || 'Task'}`, working = () => show('in_progress', `Step ${d.step + 1}/${d.total} in progress`, who, 'Coaching live');
+        if (d.status === 'in_progress') show('in_progress', `Step ${d.step}/${d.total} in progress`, who, 'Coaching live');
+        else if (d.status === 'hold') show('hold', 'Advisory Hold', `${who} (Step ${d.step}/${d.total})`, '⚠ ' + (d.reason || 'Check the step and the safety gear'));
+        else if (d.status === 'step_confirmed') { show('step_confirmed', `Step ${d.step}/${d.total} Confirmed`, who, '✓ Step confirmed'); later = setTimeout(working, 3000); }
+        else if (d.status === 'completed') show('completed', 'Task Complete', who, '✓ All steps done. Awaiting supervisor sign-off.');
+        else if (d.status === 'stopped') ready();
       } catch (err) {}
     };
-    evSource.onerror = () => { lastPing.textContent = 'Reconnecting...'; };
+    // The stream needs this screen to be logged in. If it is not, say so instead of retrying silently.
+    evSource.onerror = async () => {
+      lastPing.textContent = 'Reconnecting…';
+      try {
+        const s = await (await fetch('/api/state')).json();
+        if (!s.level) {
+          evSource.close();
+          show('ready', 'Not signed in', 'This screen needs the plant access code once.', '');
+          detailText.innerHTML = 'Open <a href="/app">/app</a> on this screen, enter the access code, then come back to this page.';
+        }
+      } catch {}
+    };
   </script>
 </body>
 </html>
