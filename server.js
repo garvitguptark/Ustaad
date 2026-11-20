@@ -53,7 +53,7 @@ const quietly = promise => promise.catch(e => console.error('Database write fail
 // Needs YOUTUBE_API_KEY: a Google Cloud API key with the YouTube Data API v3 enabled. Without it the app hides the search
 // box and people paste a link instead. Each search uses about 101 of the free 10,000 daily quota units.
 const unescape = s => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
-const iso = d => { const [, h = 0, m = 0, sec = 0] = /^PT(?:(d+)H)?(?:(d+)M)?(?:(d+)S)?$/.exec(d || '') || []; return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`; };
+const iso = d => { const [, h = 0, m = 0, sec = 0] = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d || '') || []; return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`; };
 async function searchYouTubeVideos(query) {
   const q = String(query || '').trim().slice(0, 200), key = process.env.YOUTUBE_API_KEY;
   if (!q || !key) return [];
