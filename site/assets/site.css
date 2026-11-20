@@ -645,7 +645,7 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
 .station { display: grid; gap: 36px; margin-top: 44px; align-items: start; }
 @media (min-width: 920px) { .station { grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 52px; } }
 .station-art { display: grid; gap: 14px; }
-.station-stage { position: relative; aspect-ratio: 1376 / 768; overflow: visible; background: var(--sand); }
+.station-stage { position: relative; aspect-ratio: 1376 / 768; overflow: visible; background: #E3CEB8; }
 .station-stage img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; user-select: none; }
 .station-overlay { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; z-index: 1; }
 .station-overlay .ov-cone { fill: rgba(217, 70, 30, 0.06); stroke: rgba(217, 70, 30, 0.34); stroke-width: 3; stroke-dasharray: 10 10; transition: fill .22s, stroke .22s, opacity .22s; }

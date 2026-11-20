@@ -450,19 +450,24 @@ function interactiveFlow() {
     const btns = card.querySelectorAll('[data-proc-lang]');
     btns.forEach(btn => {
       btn.addEventListener('click', () => {
-        const l = btn.dataset.procLang, d = PROC_LANGS[l];
-        if (!d) return;
+        const code = btn.dataset.procLang;
+        const data = PROC_LANGS[code];
+        if (!data) return;
         btns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-        if (titleEl) titleEl.textContent = d.title;
-        if (expEl) expEl.textContent = d.explained;
+        if (titleEl) { titleEl.textContent = data.title; titleEl.lang = code; }
+        if (expEl) { expEl.textContent = data.explained; expEl.lang = code; }
         if (listEl) {
           const items = listEl.querySelectorAll('li');
-          d.steps.forEach(([bText, sText, eText], idx) => {
+          data.steps.forEach((st, idx) => {
             if (!items[idx]) return;
             const b = items[idx].querySelector('b'), sm = items[idx].querySelector('small'), em = items[idx].querySelector('em');
-            if (b) b.textContent = bText;
-            if (sm) sm.textContent = sText;
-            if (em) { em.textContent = eText; em.hidden = !eText; }
+            if (b) { b.textContent = st[0]; b.lang = code; }
+            if (sm) { sm.textContent = st[1]; sm.lang = code; }
+            if (em) {
+              em.textContent = st[2];
+              em.hidden = !st[2];
+              em.lang = code;
+            }
           });
         }
       });
@@ -471,23 +476,27 @@ function interactiveFlow() {
 
   document.querySelectorAll('[data-coach-card]').forEach(card => {
     const btns = card.querySelectorAll('[data-coach-scene]');
-    const qaBox = card.querySelector('.qa');
-    const countEl = card.querySelector('.c-count');
-    const errsEl = card.querySelector('.c-errs');
-    const segEls = card.querySelectorAll('.segs i');
-    const cCard = card.querySelector('.c-card');
+    const segs = card.querySelectorAll('.segs i');
+    const count = card.querySelector('.c-count');
+    const errs = card.querySelector('.c-errs');
+    const qa = card.querySelector('.qa');
+    const ph = card.querySelector('.c-card .ph');
+    const lbl = card.querySelector('.c-card .lbl');
+    const ch = card.querySelector('.c-card .c-h');
+    const warn = card.querySelector('.c-card .warn');
     btns.forEach(btn => {
       btn.addEventListener('click', () => {
         const sc = COACH_SCENES[btn.dataset.coachScene];
         if (!sc) return;
         btns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-        if (qaBox) qaBox.innerHTML = sc.qaHtml;
-        if (countEl) countEl.textContent = sc.step;
-        if (errsEl) { errsEl.textContent = sc.errs; errsEl.hidden = !sc.errs; }
-        segEls.forEach((s, i) => { s.className = sc.segs[i] || ''; });
-        if (cCard) {
-          cCard.innerHTML = `<div class="ph">${sc.cardStep}</div><div><span class="lbl">${sc.cardLbl}</span><p class="c-h">${sc.cardH}</p>${sc.cardWarn ? `<p class="warn">${sc.cardWarn}</p>` : ''}</div>`;
-        }
+        segs.forEach((s, i) => { s.className = sc.segs[i] || ''; });
+        if (count) count.textContent = sc.step;
+        if (errs) { errs.textContent = sc.errs; errs.hidden = !sc.errs; }
+        if (qa) qa.innerHTML = sc.qaHtml;
+        if (ph) ph.textContent = sc.cardStep;
+        if (lbl) lbl.textContent = sc.cardLbl;
+        if (ch) ch.textContent = sc.cardH;
+        if (warn) { warn.textContent = sc.cardWarn; warn.hidden = !sc.cardWarn; }
       });
     });
   });
@@ -495,14 +504,13 @@ function interactiveFlow() {
   document.querySelectorAll('[data-certify-card]').forEach(card => {
     const signBtn = card.querySelector('[data-cert-sign]');
     const arunChip = card.querySelector('[data-arun-chip]');
-    const awaitStat = card.querySelector('[data-await-count]');
-    if (signBtn && arunChip) {
+    const awaitCount = card.querySelector('[data-await-count]');
+    if (signBtn) {
       signBtn.addEventListener('click', () => {
-        arunChip.className = 'chip good';
-        arunChip.textContent = 'Certified ✓';
-        signBtn.textContent = 'Signed by Supervisor ✓';
+        signBtn.textContent = 'Signed off ✓';
         signBtn.classList.add('done');
-        if (awaitStat) awaitStat.textContent = '1';
+        if (arunChip) { arunChip.className = 'chip good'; arunChip.textContent = 'Certified ✓'; }
+        if (awaitCount) awaitCount.textContent = '1';
       });
     }
   });

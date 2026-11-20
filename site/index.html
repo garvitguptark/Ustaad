@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="en">
-
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,514 +18,268 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@600&family=Noto+Sans+Bengali:wght@600&display=swap">
 <link rel="stylesheet" href="/assets/site.css?v=8">
 </head>
-
 <body>
-  <a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">Skip to content</a>
 
-  <header class="site-head">
-    <div class="wrap head-row">
-      <nav id="site-nav" class="nav-links" aria-label="Main">
-        <a href="/how-it-works">How it works</a>
-        <a href="/pricing">Pricing</a>
-        <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
-        <a class="btn ink mobile-cta" href="/pilot">Request a pilot</a>
-      </nav>
-      <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span
-          lang="hi">उस्ताद</span></a>
-      <div class="head-cta">
-        <a class="btn ink" href="/pilot">Request a pilot</a>
-      </div>
-      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico"
-          aria-hidden="true"></span><span class="sr">Menu</span></button>
+<header class="site-head">
+  <div class="wrap head-row">
+    <nav id="site-nav" class="nav-links" aria-label="Main">
+      <a href="/how-it-works">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/app">Open the app <span aria-hidden="true">↗</span></a>
+      <a class="btn ink mobile-cta" href="/pilot">Request a pilot</a>
+    </nav>
+    <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span lang="hi">उस्ताद</span></a>
+    <div class="head-cta">
+      <a class="btn ink" href="/pilot">Request a pilot</a>
     </div>
-  </header>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-ico" aria-hidden="true"></span><span class="sr">Menu</span></button>
+  </div>
+</header>
 
-  <main id="main" tabindex="-1">
+<main id="main" tabindex="-1">
 
-    <section class="hero-stage" id="hero-stage" aria-labelledby="hero-title">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <h1 id="hero-title" class="rise">Your best worker, <em>coaching every new hire.</em></h1>
-          <p class="hero-sub rise" style="--d:1">Film a task once. A phone at the station watches each trainee and talks
-            them through every step in their own language, catching skipped steps, mistakes and missing safety gear
-            before they move on.</p>
-          <div class="cta-row rise" style="--d:2">
-            <a class="btn primary" href="/pilot">Request a pilot</a>
-            <a class="btn line" href="/app">Open live app <span class="arr" aria-hidden="true">→</span></a>
-          </div>
-          <ul class="hero-facts rise" style="--d:3" role="list">
-            <li>Six languages, no English needed</li>
-            <li>An ordinary Android phone</li>
-            <li>A supervisor signs off, never the AI</li>
-          </ul>
-          <div class="hero-hud rise" style="--d:4" aria-live="polite">
-            <div class="hud-row">
-              <span class="hud-left"><span class="hud-orb" id="hud-orb" aria-hidden="true"></span>Station light</span>
-              <span class="hud-val" id="hud-light">Step 2 of 5 · In progress</span>
-            </div>
-            <div class="hud-row">
-              <span class="hud-left">2nd check (Gemini 3.8 Flash)</span>
-              <span class="hud-val" id="hud-check">Watching · 1 frame/s</span>
-            </div>
-          </div>
-        </div>
-
-        <figure class="demo" id="demo">
-          <div class="phone" aria-hidden="true">
-            <div class="screen" data-step="1" lang="hi">
-              <svg class="scene" viewBox="0 0 300 600" preserveAspectRatio="xMidYMid slice" focusable="false">
-                <defs>
-                  <pattern id="mat-dots" width="12" height="12" patternUnits="userSpaceOnUse">
-                    <circle cx="2" cy="2" r="1" fill="#ffffff12" />
-                  </pattern>
-                  <radialGradient id="vignette" cx="50%" cy="38%" r="75%">
-                    <stop offset="55%" stop-color="#000" stop-opacity="0" />
-                    <stop offset="100%" stop-color="#000" stop-opacity=".6" />
-                  </radialGradient>
-                </defs>
-                <rect width="300" height="600" fill="#2b2621" />
-                <rect x="12" y="28" width="276" height="480" rx="10" fill="#2d3b37" />
-                <rect x="12" y="28" width="276" height="480" rx="10" fill="url(#mat-dots)" />
-                <!-- ESD strap and safety glasses, lying on the mat until step 1 is done -->
-                <g class="gear">
-                  <circle cx="32" cy="48" r="5" fill="#9aa3a0" />
-                  <path d="M32 48c10 14-8 18 2 28s-6 14 6 22 18 4 24 4" fill="none" stroke="#5b6a8a" stroke-width="3"
-                    stroke-linecap="round" />
-                  <rect x="64" y="90" width="44" height="24" rx="12" fill="none" stroke="#3d4f7a" stroke-width="7" />
-                  <rect x="186" y="90" width="26" height="18" rx="8" fill="#a9d3e6" fill-opacity=".3" stroke="#E4570B"
-                    stroke-width="3" />
-                  <rect x="218" y="90" width="26" height="18" rx="8" fill="#a9d3e6" fill-opacity=".3" stroke="#E4570B"
-                    stroke-width="3" />
-                  <path d="M212 96q3-4 6 0M186 95l-12-15M244 95l12-15" fill="none" stroke="#E4570B" stroke-width="3"
-                    stroke-linecap="round" />
-                </g>
-                <!-- wires -->
-                <path d="M-10 214C40 214 70 258 106 256" fill="none" stroke="#e8e4da" stroke-width="7"
-                  stroke-linecap="round" />
-                <path d="M-10 186C50 182 82 230 122 228" fill="none" stroke="#151412" stroke-width="7"
-                  stroke-linecap="round" />
-                <path d="M-10 160C60 150 92 204 140 200" fill="none" stroke="#C8321F" stroke-width="7"
-                  stroke-linecap="round" />
-                <rect class="copper" x="139" y="197" width="15" height="6" rx="2" fill="#d08a4a" />
-                <rect class="term" x="138" y="194.5" width="22" height="11" rx="2" fill="#c9ced3" stroke="#8b9095" />
-                <g class="mm" fill="none" stroke="#fff" stroke-width="1.5">
-                  <path d="M140 190v-9M154 190v-9M140 185h14" />
-                  <text x="147" y="176" fill="#fff" stroke="none" font-size="9" font-family="ui-monospace, monospace"
-                    text-anchor="middle">5 mm</text>
-                </g>
-                <!-- 6-pin housing and loose terminals -->
-                <rect x="36" y="282" width="74" height="40" rx="4" fill="#e8e1d3" />
-                <g fill="#3a342c">
-                  <rect x="44" y="289" width="14" height="10" rx="1.5" />
-                  <rect x="66" y="289" width="14" height="10" rx="1.5" />
-                  <rect x="88" y="289" width="14" height="10" rx="1.5" />
-                  <rect x="44" y="305" width="14" height="10" rx="1.5" />
-                  <rect x="66" y="305" width="14" height="10" rx="1.5" />
-                  <rect x="88" y="305" width="14" height="10" rx="1.5" />
-                </g>
-                <g fill="#c4c8cc">
-                  <rect x="124" y="300" width="12" height="4" rx="1" />
-                  <rect x="128" y="312" width="12" height="4" rx="1" transform="rotate(-20 134 314)" />
-                  <rect x="120" y="324" width="12" height="4" rx="1" transform="rotate(15 126 326)" />
-                </g>
-                <!-- ratchet crimper -->
-                <g class="h-b">
-                  <path d="M212 312L232 470" stroke="#8b9095" stroke-width="11" stroke-linecap="round" />
-                  <path d="M226 380L236 470" stroke="#E4570B" stroke-width="17" stroke-linecap="round" />
-                </g>
-                <path d="M212 312L268 462" stroke="#8b9095" stroke-width="11" stroke-linecap="round" />
-                <path d="M238 382L270 466" stroke="#E4570B" stroke-width="17" stroke-linecap="round" />
-                <path d="M186 268h28a6 6 0 0 1 6 6v30a10 10 0 0 1-10 10h-18a10 10 0 0 1-10-10v-30a6 6 0 0 1 6-6z"
-                  fill="#9aa0a6" />
-                <path d="M192 284h16M192 292h16" stroke="#4a4f54" stroke-width="3" />
-                <circle cx="212" cy="312" r="5" fill="#5f656b" />
-                <!-- what the coach is looking at -->
-                <g class="reticle">
-                  <g class="ret-in">
-                    <path d="M-30-18v-12h12M18-30h12v12M30 18v12H18M-18 30h-12V18" fill="none" stroke-width="3"
-                      stroke-linecap="round" />
-                    <circle r="2.5" fill="#E4570B" />
-                  </g>
-                </g>
-                <rect width="300" height="600" fill="url(#vignette)" />
-              </svg>
-              <div class="c-top">
-                <div class="segs"><i class="done"></i><i class="cur"></i><i></i><i></i><i></i></div><span
-                  class="c-count">2/5</span><span class="c-errs">✗ 1</span><span class="c-btn">⟲</span><span
-                  class="c-btn">✕</span>
-              </div>
-              <div class="c-bottom">
-                <div class="c-voice"><span class="orb listening"></span>
-                  <p class="c-caption">अच्छा। अब तार का 5 mm इंसुलेशन छीलिए।</p>
-                </div>
-                <div class="c-card">
-                  <div class="ph">2</div>
-                  <div><span class="lbl">चरण 2/5</span>
-                    <p class="c-h">तार का 5 mm इंसुलेशन छीलिए</p>
-                    <p class="warn">⚠ ब्लेड से उंगलियाँ बचाइए</p>
-                  </div>
-                </div>
-              </div>
-              <div class="c-over">
-                <div>
-                  <div class="tick">✓</div>
-                  <p class="c-over-h">शाबाश!</p>
-                  <p class="c-over-p">सभी चरण पूरे हुए। सुपरवाइज़र पुष्टि करेंगे।</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <figcaption class="demo-dock">
-            <span class="sr">Interactive demo of the Ustaad coach phone screen. Switch between Hindi, Tamil and English,
-              test a shop-floor mistake, or turn on voice audio.</span>
-            <span class="hc-langs" role="group" aria-label="Coach language">
-              <button type="button" lang="hi" data-demo-lang="0" aria-pressed="true">हिन्दी</button>
-              <button type="button" lang="ta" data-demo-lang="1" aria-pressed="false">தமிழ்</button>
-              <button type="button" lang="en" data-demo-lang="2" aria-pressed="false">English</button>
-            </span>
-            <button type="button" class="hc-tool" id="demo-mistake">⚡ Mistake</button>
-            <button type="button" class="hc-tool" id="demo-sound" aria-pressed="false">🔈 Voice</button>
-          </figcaption>
-        </figure>
+<section class="hero-stage" id="hero-stage" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 id="hero-title" class="rise">Your best worker, <em>coaching every new hire.</em></h1>
+      <p class="hero-sub rise" style="--d:1">Film a task once. A phone at the station watches each trainee and talks them through every step in their own language, catching skipped steps, mistakes and missing safety gear before they move on.</p>
+      <div class="cta-row rise" style="--d:2">
+        <a class="btn primary" href="/pilot">Request a pilot</a>
+        <a class="btn line" href="/app">Open live app <span class="arr" aria-hidden="true">→</span></a>
       </div>
-
-      <button class="stage-pause" type="button" aria-pressed="false" data-pause="#hero-stage"
-        aria-label="Pause demo animation"></button>
-    </section>
-
-    <section class="sec paper" aria-labelledby="problem-title">
-      <div class="wrap">
-        <header class="sec-head reveal">
-          <h2 id="problem-title">The same station, re-staffed again and again.</h2>
-          <p class="lede">Plants are adding people faster than they can train them. Every new face at a station means
-            starting the training over.</p>
-        </header>
-        <ul class="stats two" role="list">
-          <li class="stat reveal">
-            <p class="stat-num"><span data-count="58.9">58.9</span><span class="u">%</span></p>
-            <p>of workers aged 15 to 59 have had no vocational or technical training.</p>
-            <p class="src">Source: <a
-                href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">PLFS
-                2025, via Business Today</a></p>
-          </li>
-          <li class="stat reveal" style="--d:1">
-            <p class="stat-num"><span class="u">₹</span><span data-count="15000">15,000</span></p>
-            <p>a month: what a factory worker earns on average. Training has to cost a small share of that.</p>
-            <p class="src">Source: <a
-                href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">Business
-                Today</a></p>
-          </li>
-        </ul>
-        <div class="today reveal">
-          <h3>How a new hire learns the job today</h3>
-          <div class="today-grid">
-            <div class="today-card">
-              <p class="mono-label">Option A</p>
-              <h4>Shadowing a senior worker for days</h4>
-              <p>Their output drops while they teach, and their shortcuts get passed on.</p>
-            </div>
-            <div class="today-card">
-              <p class="mono-label">Option B</p>
-              <h4>An English PDF work instruction</h4>
-              <p>Written for the auditor, not for the person at the bench.</p>
-            </div>
-            <div class="today-card us">
-              <p class="mono-label">With Ustaad</p>
-              <h4>The senior worker’s method, live at the station</h4>
-              <p>Filmed once, then coached step by step in the trainee’s own language, with a supervisor signing off
-                every certification.</p>
-            </div>
-          </div>
+      <ul class="hero-facts rise" style="--d:3" role="list">
+        <li>Six languages, no English needed</li>
+        <li>An ordinary Android phone</li>
+        <li>A supervisor signs off, never the AI</li>
+      </ul>
+      <div class="hero-hud rise" style="--d:4" aria-live="polite">
+        <div class="hud-row">
+          <span class="hud-left"><span class="hud-orb" id="hud-orb" aria-hidden="true"></span>Station light</span>
+          <span class="hud-val" id="hud-light">Step 2 of 5 · In progress</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-left">2nd check (Gemini 3.8 Flash)</span>
+          <span class="hud-val" id="hud-check">Watching · 1 frame/s</span>
         </div>
       </div>
-    </section>
+    </div>
 
-    <section class="sec white" aria-labelledby="flow-title">
-      <div class="wrap">
-        <header class="sec-head reveal">
-          <h2 id="flow-title">Film it once. Coach it every time. Prove it at audit.</h2>
-        </header>
-        <ol class="flow" role="list">
-          <li class="flow-item">
-            <div class="flow-text reveal">
-              <p class="num">01 · Capture</p>
-              <h3>Your best operator films the task once.</h3>
-              <p>They do the job at normal speed and explain it aloud, in their own language. Gemini watches the video
-                and writes the procedure: every step with a key-frame picture, the tools, a quality check and a safety
-                warning, plus the safety gear needed.</p>
-            </div>
-            <div class="snip reveal" style="--d:1" data-capture-card role="region"
-              aria-label="Interactive procedure preview translated into 6 languages.">
-              <div class="snip-bar"><span class="snip-title" data-cap-title>Crimp 6-pin connector</span><span
-                  class="chip good">Ready</span></div>
-              <div class="snip-video"><span class="chip"><span class="dot"></span>Filmed once · 3:40</span><span
-                  data-cap-exp>Explained in <span lang="hi">हिन्दी</span></span></div>
-              <div class="snip-tabs" role="group" aria-label="Preview procedure language">
-                <button type="button" class="tab-btn" data-proc-lang="en" aria-pressed="true">English</button>
-                <button type="button" class="tab-btn" data-proc-lang="hi" lang="hi" aria-pressed="false">हिन्दी</button>
-                <button type="button" class="tab-btn" data-proc-lang="ta" lang="ta" aria-pressed="false">தமிழ்</button>
-                <button type="button" class="tab-btn" data-proc-lang="mr" lang="mr" aria-pressed="false">मराठी</button>
-                <button type="button" class="tab-btn" data-proc-lang="te" lang="te" aria-pressed="false">తెలుగు</button>
-                <button type="button" class="tab-btn" data-proc-lang="bn" lang="bn" aria-pressed="false">বাংলা</button>
-              </div>
-              <ol class="mini-steps">
-                <li><span class="kf kf1"></span>
-                  <div><b>1. Wear ESD strap and safety glasses</b><small>Gear: ESD wrist strap, safety
-                      glasses</small><em hidden></em></div>
-                </li>
-                <li><span class="kf kf2"></span>
-                  <div><b>2. Strip 5 mm of insulation</b><small>Tool: wire stripper · Check: no cut strands</small><em>⚠
-                      Keep fingers clear of the blade</em></div>
-                </li>
-                <li><span class="kf kf3"></span>
-                  <div><b>3. Seat the terminal in the crimper jaw</b><small>Tool: ratchet crimper · Check: terminal sits
-                      flat in the die</small><em hidden></em></div>
-                </li>
-              </ol>
-              <p class="sample">Interactive preview · switch languages above</p>
-            </div>
-          </li>
-
-          <li class="flow-item">
-            <div class="flow-text reveal">
-              <p class="num">02 · Coach</p>
-              <h3>A phone at the station talks the trainee through it.</h3>
-              <p>On a stand at the workstation, the phone watches through its camera and speaks each step in Hindi,
-                Tamil, Marathi, Telugu, Bengali or English. It catches skipped steps, wrong order, mistakes and missing
-                safety gear before they move on, and answers questions asked out loud, hands full.</p>
-            </div>
-            <div class="snip snip-dark reveal" style="--d:1" data-coach-card role="region"
-              aria-label="Interactive live coach scenarios">
-              <div class="snip-top">
-                <div class="segs"><i class="done"></i><i class="cur"></i><i></i><i></i><i></i></div><span
-                  class="c-count">2/5</span><span class="c-errs" hidden></span>
-              </div>
-              <div class="snip-tabs" role="group" aria-label="Explore coaching scenarios">
-                <button type="button" class="tab-btn" data-coach-scene="qa" aria-pressed="true">Hands-free
-                  Q&amp;A</button>
-                <button type="button" class="tab-btn" data-coach-scene="gear" aria-pressed="false">Missing safety
-                  gear</button>
-                <button type="button" class="tab-btn" data-coach-scene="camera" aria-pressed="false">Camera
-                  blocked</button>
-              </div>
-              <div class="qa" aria-live="polite">
-                <p class="qa-q"><span class="qa-l">Trainee · voice</span><span lang="hi">कितना छीलना
-                    है?</span><small>“How much do I strip?”</small></p>
-                <p class="qa-a"><span class="qa-l">Ustaad · live answer</span><span lang="hi">5 mm, यानी चावल के एक दाने
-                    जितना।</span><small>“5 mm, about one grain of rice.”</small></p>
-              </div>
-              <div class="c-card" lang="hi">
-                <div class="ph">2</div>
-                <div><span class="lbl">चरण 2/5</span>
-                  <p class="c-h">तार का 5 mm इंसुलेशन छीलिए</p>
-                  <p class="warn">⚠ ब्लेड से उंगलियाँ बचाइए</p>
-                </div>
-              </div>
-            </div>
-          </li>
-
-          <li class="flow-item">
-            <div class="flow-text reveal">
-              <p class="num">03 · Certify</p>
-              <h3>Every run is on the record. A supervisor signs it off.</h3>
-              <p>Each coached run is logged step by step. Supervisors see who is certified on which task and the steps
-                that cause the most mistakes, sign off certifications, and export training records as CSV for ISO 9001
-                and IATF 16949 audits.</p>
-            </div>
-            <div class="snip reveal" style="--d:1" data-certify-card role="region"
-              aria-label="Interactive supervisor sign-off preview">
-              <div class="snip-bar"><span class="snip-title">Skill matrix</span><button type="button"
-                  class="fake-btn go" data-cert-sign>Sign off Arun K.</button></div>
-              <div class="matrix" aria-live="polite">
-                <div class="m-row m-head"><span>Worker</span><span>Crimp 6-pin</span><span>Solder check</span></div>
-                <div class="m-row"><span>Priya S.</span><span class="chip good">Certified</span><span class="chip">In
-                    training</span></div>
-                <div class="m-row"><span>Arun K.</span><span class="chip wait" data-arun-chip>Awaiting
-                    sign-off</span><span class="chip good">Certified</span></div>
-                <div class="m-row"><span>Imran M.</span><span class="chip">In training</span><span
-                    class="chip good">Certified</span></div>
-              </div>
-              <div class="mistakes">
-                <p class="mono-label">Most mistakes</p>
-                <div class="hbar"><span>Step 4 · Squeeze until release</span><b>6</b><i style="--w:72%"></i></div>
-                <div class="hbar"><span>Step 2 · Strip 5 mm</span><b>3</b><i style="--w:36%"></i></div>
-              </div>
-              <p class="sample">Interactive sample · click Sign off above</p>
-            </div>
-          </li>
-
-          <li class="flow-item">
-            <div class="flow-text reveal">
-              <p class="num">04 · Improve</p>
-              <h3>Then the mistakes make the procedure clearer.</h3>
-              <p>For a step that keeps causing mistakes, Gemini suggests clearer wording from the mistakes the coach
-                logged. The supervisor edits and approves it. The procedure gets a new version with the change on
-                record, translations are redone, and the screen shows mistakes per run before and after.</p>
-            </div>
-            <div class="snip reveal" style="--d:1" data-improve-card role="region"
-              aria-label="Interactive step rewording preview">
-              <div class="snip-bar"><span class="snip-title">Step 4 · Squeeze until release</span><span class="chip bad"
-                  data-improve-chip>6 mistakes</span></div>
-              <div class="chips rw-logged"><span class="chip">Let go early ×4</span><span class="chip">No click heard
-                  ×2</span></div>
-              <div class="reword">
-                <p class="mono-label">Suggested by Gemini · 1.3 s</p>
-                <p class="rw-old">Squeeze until the crimper releases</p>
-                <p class="rw-new">Keep squeezing until the crimper clicks open by itself. Don’t let go early.</p>
-                <div class="rw-act"><span class="fake-btn">Edit</span><button type="button" class="fake-btn go"
-                    data-reword-approve>Approve as v3</button></div>
-              </div>
-              <div class="mistakes" aria-live="polite">
-                <p class="mono-label">Mistakes per run on this step</p>
-                <div class="hbar"><span>v2 · before</span><b>0.6</b><i style="--w:60%"></i></div>
-                <div class="hbar"><span>v3 · after</span><b data-after-val>Measuring</b><i data-after-bar
-                    style="--w:0%"></i></div>
-              </div>
-              <p class="sample">Interactive sample · click Approve as v3</p>
-            </div>
-          </li>
-        </ol>
-
-        <div class="diorama-feature reveal" data-station-explorer>
-          <div class="station-art">
-            <div class="diorama-photo station-stage">
-              <img src="/assets/station-diorama.jpg"
-                alt="Miniature studio model of an Ustaad factory workbench with a phone clamped on a stand watching the ESD mat, a QR card on the bench edge, safety glasses, crimping tool and an Andon station light tablet."
-                loading="lazy">
-              <svg class="station-overlay" viewBox="0 0 1376 768" aria-hidden="true" data-active="1">
-                <path class="ov-cone" d="M742 238 L455 415 L815 432 Z" />
-                <path class="ov-wave" d="M712 272 a42 42 0 0 1 -34 38 M698 256 a66 66 0 0 1 -54 60" />
-                <path class="ov-link" d="M750 136 Q 505 56 266 142" />
-                <path class="ov-cloud"
-                  d="M188 158 h92 a20 20 0 0 0 2 -39 a28 28 0 0 0 -52 -10 a22 22 0 0 0 -36 16 a18 18 0 0 0 -6 33 z" />
-              </svg>
-              <button type="button" class="hotspot active" style="--x:57.3%;--y:22%" data-station-node="1"
-                aria-pressed="true" aria-label="1. Android phone with Chrome"><span class="hs-dot">1</span><span
-                  class="hs-tip">Android phone</span></button>
-              <button type="button" class="hotspot" style="--x:72.5%;--y:36%" data-station-node="2" aria-pressed="false"
-                aria-label="2. Clamp stand"><span class="hs-dot">2</span><span class="hs-tip">Clamp
-                  stand</span></button>
-              <button type="button" class="hotspot" style="--x:48.5%;--y:44%" data-station-node="3" aria-pressed="false"
-                aria-label="3. Built-in mic, speaker and camera"><span class="hs-dot">3</span><span class="hs-tip">Mic
-                  &amp; camera</span></button>
-              <button type="button" class="hotspot" style="--x:17%;--y:19%" data-station-node="4" aria-pressed="false"
-                aria-label="4. Connection to your Ustaad server"><span class="hs-dot">4</span><span
-                  class="hs-tip">Ustaad server</span></button>
-              <button type="button" class="hotspot" style="--x:57.8%;--y:59.2%" data-station-node="5"
-                aria-pressed="false" aria-label="5. Bench QR card"><span class="hs-dot">5</span><span class="hs-tip">QR
-                  card</span></button>
-              <button type="button" class="hotspot" style="--x:31.8%;--y:18.5%" data-station-node="6"
-                aria-pressed="false" aria-label="6. Optional Andon station light"><span class="hs-dot">6</span><span
-                  class="hs-tip">Station light</span></button>
-            </div>
-            <div class="station-readout" aria-live="polite">
-              <span class="sr-num" data-sr-num>1</span>
-              <div>
-                <b data-sr-title>An ordinary Android phone with Chrome</b>
-                <p data-sr-desc>Ustaad runs in the browser. Add it to the home screen and it opens like an app—no
-                  special hardware.</p>
-              </div>
-            </div>
+    <figure class="demo" id="demo">
+      <div class="phone" aria-hidden="true">
+        <div class="screen" data-step="1" lang="hi">
+          <svg class="scene" viewBox="0 0 300 600" preserveAspectRatio="xMidYMid slice" focusable="false">
+            <defs>
+              <pattern id="mat-dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#ffffff12"/></pattern>
+              <radialGradient id="vignette" cx="50%" cy="38%" r="75%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".6"/></radialGradient>
+            </defs>
+            <rect width="300" height="600" fill="#2b2621"/>
+            <rect x="12" y="28" width="276" height="480" rx="10" fill="#2d3b37"/>
+            <rect x="12" y="28" width="276" height="480" rx="10" fill="url(#mat-dots)"/>
+            <!-- ESD strap and safety glasses, lying on the mat until step 1 is done -->
+            <g class="gear">
+              <circle cx="32" cy="48" r="5" fill="#9aa3a0"/>
+              <path d="M32 48c10 14-8 18 2 28s-6 14 6 22 18 4 24 4" fill="none" stroke="#5b6a8a" stroke-width="3" stroke-linecap="round"/>
+              <rect x="64" y="90" width="44" height="24" rx="12" fill="none" stroke="#3d4f7a" stroke-width="7"/>
+              <rect x="186" y="90" width="26" height="18" rx="8" fill="#a9d3e6" fill-opacity=".3" stroke="#E4570B" stroke-width="3"/>
+              <rect x="218" y="90" width="26" height="18" rx="8" fill="#a9d3e6" fill-opacity=".3" stroke="#E4570B" stroke-width="3"/>
+              <path d="M212 96q3-4 6 0M186 95l-12-15M244 95l12-15" fill="none" stroke="#E4570B" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <!-- wires -->
+            <path d="M-10 214C40 214 70 258 106 256" fill="none" stroke="#e8e4da" stroke-width="7" stroke-linecap="round"/>
+            <path d="M-10 186C50 182 82 230 122 228" fill="none" stroke="#151412" stroke-width="7" stroke-linecap="round"/>
+            <path d="M-10 160C60 150 92 204 140 200" fill="none" stroke="#C8321F" stroke-width="7" stroke-linecap="round"/>
+            <rect class="copper" x="139" y="197" width="15" height="6" rx="2" fill="#d08a4a"/>
+            <rect class="term" x="138" y="194.5" width="22" height="11" rx="2" fill="#c9ced3" stroke="#8b9095"/>
+            <g class="mm" fill="none" stroke="#fff" stroke-width="1.5">
+              <path d="M140 190v-9M154 190v-9M140 185h14"/>
+              <text x="147" y="176" fill="#fff" stroke="none" font-size="9" font-family="ui-monospace, monospace" text-anchor="middle">5 mm</text>
+            </g>
+            <!-- 6-pin housing and loose terminals -->
+            <rect x="36" y="282" width="74" height="40" rx="4" fill="#e8e1d3"/>
+            <g fill="#3a342c"><rect x="44" y="289" width="14" height="10" rx="1.5"/><rect x="66" y="289" width="14" height="10" rx="1.5"/><rect x="88" y="289" width="14" height="10" rx="1.5"/><rect x="44" y="305" width="14" height="10" rx="1.5"/><rect x="66" y="305" width="14" height="10" rx="1.5"/><rect x="88" y="305" width="14" height="10" rx="1.5"/></g>
+            <g fill="#c4c8cc"><rect x="124" y="300" width="12" height="4" rx="1"/><rect x="128" y="312" width="12" height="4" rx="1" transform="rotate(-20 134 314)"/><rect x="120" y="324" width="12" height="4" rx="1" transform="rotate(15 126 326)"/></g>
+            <!-- ratchet crimper -->
+            <g class="h-b"><path d="M212 312L232 470" stroke="#8b9095" stroke-width="11" stroke-linecap="round"/><path d="M226 380L236 470" stroke="#E4570B" stroke-width="17" stroke-linecap="round"/></g>
+            <path d="M212 312L268 462" stroke="#8b9095" stroke-width="11" stroke-linecap="round"/>
+            <path d="M238 382L270 466" stroke="#E4570B" stroke-width="17" stroke-linecap="round"/>
+            <path d="M186 268h28a6 6 0 0 1 6 6v30a10 10 0 0 1-10 10h-18a10 10 0 0 1-10-10v-30a6 6 0 0 1 6-6z" fill="#9aa0a6"/>
+            <path d="M192 284h16M192 292h16" stroke="#4a4f54" stroke-width="3"/>
+            <circle cx="212" cy="312" r="5" fill="#5f656b"/>
+            <!-- what the coach is looking at -->
+            <g class="reticle"><g class="ret-in"><path d="M-30-18v-12h12M18-30h12v12M30 18v12H18M-18 30h-12V18" fill="none" stroke-width="3" stroke-linecap="round"/><circle r="2.5" fill="#E4570B"/></g></g>
+            <rect width="300" height="600" fill="url(#vignette)"/>
+          </svg>
+          <div class="c-top"><div class="segs"><i class="done"></i><i class="cur"></i><i></i><i></i><i></i></div><span class="c-count">2/5</span><span class="c-errs">✗ 1</span><span class="c-btn">⟲</span><span class="c-btn">✕</span></div>
+          <div class="c-bottom">
+            <div class="c-voice"><span class="orb listening"></span><p class="c-caption">अच्छा। अब तार का 5 mm इंसुलेशन छीलिए।</p></div>
+            <div class="c-card"><div class="ph">2</div><div><span class="lbl">चरण 2/5</span><p class="c-h">तार का 5 mm इंसुलेशन छीलिए</p><p class="warn">⚠ ब्लेड से उंगलियाँ बचाइए</p></div></div>
           </div>
-          <div>
-            <h3 style="font-size:clamp(24px,2.8vw,32px);margin-bottom:8px">Built for the shop floor</h3>
-            <p class="muted" style="font-size:14.5px;margin-bottom:20px">Tap pins 1–6 on the workbench to inspect every
-              part of a station.</p>
-            <ul class="floor-grid" role="list">
-              <li data-station-item="5">
-                <span class="ico-soft" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="7" height="7" rx="1" />
-                    <rect x="14" y="3" width="7" height="7" rx="1" />
-                    <rect x="3" y="14" width="7" height="7" rx="1" />
-                    <path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4" />
-                  </svg></span>
-                <h4>Station QR card</h4>
-                <p>Print one for each bench. Scanning opens that task ready to coach—no typing on a greasy screen.</p>
-              </li>
-              <li data-station-item="6">
-                <span class="ico-soft" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M7 18v-5a5 5 0 0 1 10 0v5" />
-                    <path d="M4 21h16" />
-                    <path d="M12 2v2M4.9 5.4l1.4 1.4M19.1 5.4l-1.4 1.4" />
-                  </svg></span>
-                <h4>Station light</h4>
-                <p>Turns amber in progress, green when confirmed, red with the reason on a mistake. Advice only—your
-                  plant’s PLC decides what stops.</p>
-              </li>
-              <li data-station-item="4">
-                <span class="ico-soft" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M11 5L6 9H3v6h3l5 4z" />
-                    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-                  </svg></span>
-                <h4>Guided mode</h4>
-                <p>If Gemini can’t be reached, the phone reads steps aloud and the trainee taps Done or Mistake. Marked
-                  Guided in records.</p>
-              </li>
-              <li data-station-item="1">
-                <span class="ico-soft" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path
-                      d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1" />
-                  </svg></span>
-                <h4>Robot demonstration data</h4>
-                <p>Export completed runs as step-labelled JSON demonstrations with keyed pseudonyms. Step-level data,
-                  not arm trajectories.</p>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <p class="sec-foot reveal"><a class="link-arrow" href="/how-it-works">See the full walk-through &amp; system
-            architecture <span class="arr" aria-hidden="true">→</span></a></p>
-      </div>
-    </section>
-
-    <section class="band" aria-labelledby="langs-title">
-      <div class="wrap">
-        <h2 id="langs-title" class="mono-label">Coaches in six languages</h2>
-        <button class="pause" type="button" aria-pressed="false" data-pause="#langs">Pause</button>
-      </div>
-      <div class="marquee" id="langs">
-        <div class="marquee-track">
-          <ul class="marquee-list" role="list">
-            <li lang="hi">हिन्दी <small lang="en">Hindi</small></li>
-            <li lang="ta">தமிழ் <small lang="en">Tamil</small></li>
-            <li lang="mr">मराठी <small lang="en">Marathi</small></li>
-            <li lang="te">తెలుగు <small lang="en">Telugu</small></li>
-            <li lang="bn">বাংলা <small lang="en">Bengali</small></li>
-            <li>English</li>
-          </ul>
-          <ul class="marquee-list" role="list" aria-hidden="true">
-            <li lang="hi">हिन्दी <small lang="en">Hindi</small></li>
-            <li lang="ta">தமிழ் <small lang="en">Tamil</small></li>
-            <li lang="mr">मराठी <small lang="en">Marathi</small></li>
-            <li lang="te">తెలుగు <small lang="en">Telugu</small></li>
-            <li lang="bn">বাংলা <small lang="en">Bengali</small></li>
-            <li>English</li>
-          </ul>
+          <div class="c-over"><div><div class="tick">✓</div><p class="c-over-h">शाबाश!</p><p class="c-over-p">सभी चरण पूरे हुए। सुपरवाइज़र पुष्टि करेंगे।</p></div></div>
         </div>
       </div>
-    </section>
+      <figcaption class="demo-dock">
+        <span class="sr">Interactive demo of the Ustaad coach phone screen. Switch between Hindi, Tamil and English, test a shop-floor mistake, or turn on voice audio.</span>
+        <span class="hc-langs" role="group" aria-label="Coach language">
+          <button type="button" lang="hi" data-demo-lang="0" aria-pressed="true">हिन्दी</button>
+          <button type="button" lang="ta" data-demo-lang="1" aria-pressed="false">தமிழ்</button>
+          <button type="button" lang="en" data-demo-lang="2" aria-pressed="false">English</button>
+        </span>
+        <button type="button" class="hc-tool" id="demo-mistake">⚡ Mistake</button>
+        <button type="button" class="hc-tool" id="demo-sound" aria-pressed="false">🔈 Voice</button>
+      </figcaption>
+    </figure>
+  </div>
+
+  <button class="stage-pause" type="button" aria-pressed="false" data-pause="#hero-stage" aria-label="Pause demo animation"></button>
+</section>
+
+<section class="sec paper" aria-labelledby="problem-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <h2 id="problem-title">The same station, re-staffed again and again.</h2>
+      <p class="lede">Plants are adding people faster than they can train them. Every new face at a station means starting the training over.</p>
+    </header>
+    <ul class="stats two" role="list">
+      <li class="stat reveal">
+        <p class="stat-num"><span data-count="58.9">58.9</span><span class="u">%</span></p>
+        <p>of workers aged 15 to 59 have had no vocational or technical training.</p>
+        <p class="src">Source: <a href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">PLFS 2025, via Business Today</a></p>
+      </li>
+      <li class="stat reveal" style="--d:1">
+        <p class="stat-num"><span class="u">₹</span><span data-count="15000">15,000</span></p>
+        <p>a month: what a factory worker earns on average. Training has to cost a small share of that.</p>
+        <p class="src">Source: <a href="https://www.businesstoday.in/magazine/deep-dive/story/manufacturing-companies-are-seeking-better-skilled-workers-but-low-wages-remain-a-problem-551819-2026-08-27">Business Today</a></p>
+      </li>
+    </ul>
+    <div class="today reveal">
+      <h3>How a new hire learns the job today</h3>
+      <div class="today-grid">
+        <div class="today-card"><p class="mono-label">Option A</p><h4>Shadowing a senior worker for days</h4><p>Their output drops while they teach, and their shortcuts get passed on.</p></div>
+        <div class="today-card"><p class="mono-label">Option B</p><h4>An English PDF work instruction</h4><p>Written for the auditor, not for the person at the bench.</p></div>
+        <div class="today-card us"><p class="mono-label">With Ustaad</p><h4>The senior worker’s method, live at the station</h4><p>Filmed once, then coached step by step in the trainee’s own language, with a supervisor signing off every certification.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec white" aria-labelledby="flow-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <h2 id="flow-title">Film it once. Coach it every time. Prove it at audit.</h2>
+    </header>
+    <ol class="flow" role="list">
+      <li class="flow-item">
+        <div class="flow-text reveal">
+          <p class="num">01 · Capture</p>
+          <h3>Your best operator films the task once.</h3>
+          <p>They do the job at normal speed and explain it aloud, in their own language. Gemini watches the video and writes the procedure: every step with a key-frame picture, the tools, a quality check and a safety warning, plus the safety gear needed.</p>
+        </div>
+        <div class="snip reveal" style="--d:1" data-capture-card role="region" aria-label="Interactive procedure preview translated into 6 languages.">
+          <div class="snip-bar"><span class="snip-title" data-cap-title>Crimp 6-pin connector</span><span class="chip good">Ready</span></div>
+          <div class="snip-video"><span class="chip"><span class="dot"></span>Filmed once · 3:40</span><span data-cap-exp>Explained in <span lang="hi">हिन्दी</span></span></div>
+          <div class="snip-tabs" role="group" aria-label="Preview procedure language">
+            <button type="button" class="tab-btn" data-proc-lang="en" aria-pressed="true">English</button>
+            <button type="button" class="tab-btn" data-proc-lang="hi" lang="hi" aria-pressed="false">हिन्दी</button>
+            <button type="button" class="tab-btn" data-proc-lang="ta" lang="ta" aria-pressed="false">தமிழ்</button>
+            <button type="button" class="tab-btn" data-proc-lang="mr" lang="mr" aria-pressed="false">मराठी</button>
+            <button type="button" class="tab-btn" data-proc-lang="te" lang="te" aria-pressed="false">తెలుగు</button>
+            <button type="button" class="tab-btn" data-proc-lang="bn" lang="bn" aria-pressed="false">বাংলা</button>
+          </div>
+          <ol class="mini-steps">
+            <li><span class="kf kf1"></span><div><b>1. Wear ESD strap and safety glasses</b><small>Gear: ESD wrist strap, safety glasses</small><em hidden></em></div></li>
+            <li><span class="kf kf2"></span><div><b>2. Strip 5 mm of insulation</b><small>Tool: wire stripper · Check: no cut strands</small><em>⚠ Keep fingers clear of the blade</em></div></li>
+            <li><span class="kf kf3"></span><div><b>3. Seat the terminal in the crimper jaw</b><small>Tool: ratchet crimper · Check: terminal sits flat in the die</small><em hidden></em></div></li>
+          </ol>
+          <p class="sample">Interactive preview · switch languages above</p>
+        </div>
+      </li>
+
+      <li class="flow-item">
+        <div class="flow-text reveal">
+          <p class="num">02 · Coach</p>
+          <h3>A phone at the station talks the trainee through it.</h3>
+          <p>On a stand at the workstation, the phone watches through its camera and speaks each step in Hindi, Tamil, Marathi, Telugu, Bengali or English. It catches skipped steps, wrong order, mistakes and missing safety gear before they move on, and answers questions asked out loud, hands full.</p>
+        </div>
+        <div class="snip snip-dark reveal" style="--d:1" data-coach-card role="region" aria-label="Interactive live coach scenarios">
+          <div class="snip-top"><div class="segs"><i class="done"></i><i class="cur"></i><i></i><i></i><i></i></div><span class="c-count">2/5</span><span class="c-errs" hidden></span></div>
+          <div class="snip-tabs" role="group" aria-label="Explore coaching scenarios">
+            <button type="button" class="tab-btn" data-coach-scene="qa" aria-pressed="true">Hands-free Q&amp;A</button>
+            <button type="button" class="tab-btn" data-coach-scene="gear" aria-pressed="false">Missing safety gear</button>
+            <button type="button" class="tab-btn" data-coach-scene="camera" aria-pressed="false">Camera blocked</button>
+          </div>
+          <div class="qa" aria-live="polite">
+            <p class="qa-q"><span class="qa-l">Trainee · voice</span><span lang="hi">कितना छीलना है?</span><small>“How much do I strip?”</small></p>
+            <p class="qa-a"><span class="qa-l">Ustaad · live answer</span><span lang="hi">5 mm, यानी चावल के एक दाने जितना।</span><small>“5 mm, about one grain of rice.”</small></p>
+          </div>
+          <div class="c-card" lang="hi"><div class="ph">2</div><div><span class="lbl">चरण 2/5</span><p class="c-h">तार का 5 mm इंसुलेशन छीलिए</p><p class="warn">⚠ ब्लेड से उंगलियाँ बचाइए</p></div></div>
+        </div>
+      </li>
+
+      <li class="flow-item">
+        <div class="flow-text reveal">
+          <p class="num">03 · Certify</p>
+          <h3>Every run is on the record. A supervisor signs it off.</h3>
+          <p>Each coached run is logged step by step. Supervisors see who is certified on which task and the steps that cause the most mistakes, sign off certifications, and export training records as CSV for ISO 9001 and IATF 16949 audits.</p>
+        </div>
+        <div class="snip reveal" style="--d:1" data-certify-card role="region" aria-label="Interactive supervisor sign-off preview">
+          <div class="snip-bar"><span class="snip-title">Skill matrix</span><button type="button" class="fake-btn go" data-cert-sign>Sign off Arun K.</button></div>
+          <div class="matrix" aria-live="polite">
+            <div class="m-row m-head"><span>Worker</span><span>Crimp 6-pin</span><span>Solder check</span></div>
+            <div class="m-row"><span>Priya S.</span><span class="chip good">Certified</span><span class="chip">In training</span></div>
+            <div class="m-row"><span>Arun K.</span><span class="chip wait" data-arun-chip>Awaiting sign-off</span><span class="chip good">Certified</span></div>
+            <div class="m-row"><span>Imran M.</span><span class="chip">In training</span><span class="chip good">Certified</span></div>
+          </div>
+          <div class="mistakes">
+            <p class="mono-label">Most mistakes</p>
+            <div class="hbar"><span>Step 4 · Squeeze until release</span><b>6</b><i style="--w:72%"></i></div>
+            <div class="hbar"><span>Step 2 · Strip 5 mm</span><b>3</b><i style="--w:36%"></i></div>
+          </div>
+          <p class="sample">Interactive sample · click Sign off above</p>
+        </div>
+      </li>
+
+      <li class="flow-item">
+        <div class="flow-text reveal">
+          <p class="num">04 · Improve</p>
+          <h3>Then the mistakes make the procedure clearer.</h3>
+          <p>For a step that keeps causing mistakes, Gemini suggests clearer wording from the mistakes the coach logged. The supervisor edits and approves it. The procedure gets a new version with the change on record, translations are redone, and the screen shows mistakes per run before and after.</p>
+        </div>
+        <div class="snip reveal" style="--d:1" data-improve-card role="region" aria-label="Interactive step rewording preview">
+          <div class="snip-bar"><span class="snip-title">Step 4 · Squeeze until release</span><span class="chip bad" data-improve-chip>6 mistakes</span></div>
+          <div class="chips rw-logged"><span class="chip">Let go early ×4</span><span class="chip">No click heard ×2</span></div>
+          <div class="reword">
+            <p class="mono-label">Suggested by Gemini · 1.3 s</p>
+            <p class="rw-old">Squeeze until the crimper releases</p>
+            <p class="rw-new">Keep squeezing until the crimper clicks open by itself. Don’t let go early.</p>
+            <div class="rw-act"><span class="fake-btn">Edit</span><button type="button" class="fake-btn go" data-reword-approve>Approve as v3</button></div>
+          </div>
+          <div class="mistakes" aria-live="polite">
+            <p class="mono-label">Mistakes per run on this step</p>
+            <div class="hbar"><span>v2 · before</span><b>0.6</b><i style="--w:60%"></i></div>
+            <div class="hbar"><span>v3 · after</span><b data-after-val>Measuring</b><i data-after-bar style="--w:0%"></i></div>
+          </div>
+          <p class="sample">Interactive sample · click Approve as v3</p>
+        </div>
+      </li>
+    </ol>
 
     <div class="diorama-feature reveal" data-station-explorer>
       <div class="station-art">
         <div class="diorama-photo station-stage">
           <img src="/assets/station-diorama.jpg" width="1376" height="768" alt="Miniature studio model of an Ustaad factory workbench with a phone clamped on a stand watching the ESD mat, a QR card on the bench edge, safety glasses, crimping tool and an Andon station light tablet.">
           <svg class="station-overlay" viewBox="0 0 1376 768" aria-hidden="true" data-active="1">
-            <path class="ov-cone" d="M788 265 L525 426 L838 446 Z"/>
-            <path class="ov-wave" d="M760 286 a42 42 0 0 1 -34 38 M746 270 a66 66 0 0 1 -54 60"/>
-            <path class="ov-link" d="M808 160 Q 540 72 288 158"/>
-            <path class="ov-cloud" d="M196 172 h94 a20 20 0 0 0 2 -39 a28 28 0 0 0 -52 -10 a22 22 0 0 0 -36 16 a18 18 0 0 0 -8 33 z"/>
-            <path class="ov-tick" d="M570 184 V230"/>
+            <path class="ov-cone" d="M792 260 L545 432 L845 446 Z"/>
+            <path class="ov-wave" d="M768 292 a42 42 0 0 1 -34 38 M754 276 a66 66 0 0 1 -54 60"/>
+            <path class="ov-link" d="M800 156 Q 535 28 282 138"/>
+            <path class="ov-cloud" d="M188 164 h92 a20 20 0 0 0 2 -39 a28 28 0 0 0 -52 -10 a22 22 0 0 0 -36 16 a18 18 0 0 0 -6 33 z"/>
           </svg>
-          <button type="button" class="hotspot active" style="--x:59.4%;--y:26.5%" data-station-node="1" aria-pressed="true" aria-label="1. Android phone with Chrome"><span class="hs-dot">1</span><span class="hs-tip">Android phone</span></button>
-          <button type="button" class="hotspot" style="--x:71.2%;--y:39.5%" data-station-node="2" aria-pressed="false" aria-label="2. Clamp stand"><span class="hs-dot">2</span><span class="hs-tip">Clamp stand</span></button>
-          <button type="button" class="hotspot" style="--x:52%;--y:46.5%" data-station-node="3" aria-pressed="false" aria-label="3. Built-in mic, speaker and camera"><span class="hs-dot">3</span><span class="hs-tip">Mic &amp; camera</span></button>
-          <button type="button" class="hotspot" style="--x:18%;--y:20.5%" data-station-node="4" aria-pressed="false" aria-label="4. Connection to your Ustaad server"><span class="hs-dot">4</span><span class="hs-tip">Ustaad server</span></button>
-          <button type="button" class="hotspot" style="--x:61.2%;--y:58.2%" data-station-node="5" aria-pressed="false" aria-label="5. Bench QR card"><span class="hs-dot">5</span><span class="hs-tip">QR card</span></button>
-          <button type="button" class="hotspot" style="--x:41.4%;--y:22.5%" data-station-node="6" aria-pressed="false" aria-label="6. Optional Andon station light"><span class="hs-dot">6</span><span class="hs-tip">Station light</span></button>
+          <button type="button" class="hotspot active" style="--x:59.8%;--y:25.5%" data-station-node="1" aria-pressed="true" aria-label="1. Android phone with Chrome"><span class="hs-dot">1</span><span class="hs-tip">Android phone</span></button>
+          <button type="button" class="hotspot" style="--x:71.8%;--y:38%" data-station-node="2" aria-pressed="false" aria-label="2. Clamp stand"><span class="hs-dot">2</span><span class="hs-tip">Clamp stand</span></button>
+          <button type="button" class="hotspot" style="--x:51.5%;--y:46.5%" data-station-node="3" aria-pressed="false" aria-label="3. Built-in mic, speaker and camera"><span class="hs-dot">3</span><span class="hs-tip">Mic &amp; camera</span></button>
+          <button type="button" class="hotspot" style="--x:17%;--y:19.5%" data-station-node="4" aria-pressed="false" aria-label="4. Connection to your Ustaad server"><span class="hs-dot">4</span><span class="hs-tip">Ustaad server</span></button>
+          <button type="button" class="hotspot" style="--x:60.8%;--y:58.2%" data-station-node="5" aria-pressed="false" aria-label="5. Bench QR card"><span class="hs-dot">5</span><span class="hs-tip">QR card</span></button>
+          <button type="button" class="hotspot" style="--x:41.2%;--y:22.5%" data-station-node="6" aria-pressed="false" aria-label="6. Optional Andon station light"><span class="hs-dot">6</span><span class="hs-tip">Station light</span></button>
         </div>
         <div class="station-readout" aria-live="polite">
           <span class="sr-num" data-sr-num>1</span>
@@ -562,79 +315,116 @@
           </li>
         </ul>
       </div>
-    </section>
-
-    <section class="sec white" aria-labelledby="who-title">
-      <div class="wrap">
-        <header class="sec-head reveal">
-          <h2 id="who-title">For plants where the line never stops hiring.</h2>
-          <p class="lede">Mid-to-large factories with high workforce churn, starting with electronics and auto-component
-            plants around Noida, Pune and Chennai.</p>
-        </header>
-        <ul class="who-grid" role="list">
-          <li class="who reveal">
-            <p class="mono-label">Output</p>
-            <h3>Plant head</h3>
-            <p>New hires are coached at the station, without pulling your best operators off the line to shadow them for
-              days.</p>
-          </li>
-          <li class="who reveal" style="--d:1">
-            <p class="mono-label">Defects and audits</p>
-            <h3>Quality head</h3>
-            <p>See the steps that cause the most mistakes, and export step-by-step training records for ISO 9001 and
-              IATF 16949 audits.</p>
-          </li>
-          <li class="who reveal" style="--d:2">
-            <p class="mono-label">Attrition</p>
-            <h3>HR and training</h3>
-            <p>When people leave, the method stays. Every new or contract worker is coached from the same filmed
-              procedure, in the language they’re comfortable in.</p>
-          </li>
-        </ul>
-        <ul class="users reveal" role="list" aria-label="On the floor">
-          <li><b>Senior operator</b><span>Films the task once, explaining it in their own words.</span></li>
-          <li><b>New or contract line worker</b><span>Is coached step by step, often more comfortable in Hindi, Tamil or
-              Marathi than English.</span></li>
-          <li><b>Supervisor</b><span>Reviews each coached run and signs off the certification.</span></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="cta-wrap" aria-labelledby="cta-title">
-      <div class="wrap">
-        <div class="cta-card reveal">
-          <h2 id="cta-title">Put Ustaad on one line for 30 days.</h2>
-          <p>We’ll help you film your first procedures and set up a station. Pilots are opening with plants around
-            Noida, Pune and Chennai: be one of the first.</p>
-          <div class="cta-row">
-            <a class="btn primary" href="/pilot">Request a pilot</a>
-            <a class="btn ghost" href="/pricing">See pricing <span class="arr" aria-hidden="true">→</span></a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <footer class="site-foot">
-    <div class="wrap foot-grid">
-      <div>
-        <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span
-            lang="hi">उस्ताद</span></a>
-        <p>A live AI coach for factory workers, in their own language, on an ordinary phone.</p>
-      </div>
-      <nav class="foot-nav" aria-label="Footer">
-        <a href="/how-it-works">How it works</a>
-        <a href="/pricing">Pricing</a>
-        <a href="/pilot">Request a pilot</a>
-        <a href="/app">Open the app</a>
-      </nav>
     </div>
-    <div class="wrap foot-base">
-      <p>Built with Gemini on Google AI.</p>
-      <p>© 2026 Ustaad</p>
+    <p class="sec-foot reveal"><a class="link-arrow" href="/how-it-works">See the full walk-through &amp; system architecture <span class="arr" aria-hidden="true">→</span></a></p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="langs-title">
+  <div class="wrap">
+    <h2 id="langs-title" class="mono-label">Coaches in six languages</h2>
+    <button class="pause" type="button" aria-pressed="false" data-pause="#langs">Pause</button>
+  </div>
+  <div class="marquee" id="langs">
+    <div class="marquee-track">
+      <ul class="marquee-list" role="list">
+        <li lang="hi">हिन्दी <small lang="en">Hindi</small></li>
+        <li lang="ta">தமிழ் <small lang="en">Tamil</small></li>
+        <li lang="mr">मराठी <small lang="en">Marathi</small></li>
+        <li lang="te">తెలుగు <small lang="en">Telugu</small></li>
+        <li lang="bn">বাংলা <small lang="en">Bengali</small></li>
+        <li>English</li>
+      </ul>
+      <ul class="marquee-list" role="list" aria-hidden="true">
+        <li lang="hi">हिन्दी <small lang="en">Hindi</small></li>
+        <li lang="ta">தமிழ் <small lang="en">Tamil</small></li>
+        <li lang="mr">मराठी <small lang="en">Marathi</small></li>
+        <li lang="te">తెలుగు <small lang="en">Telugu</small></li>
+        <li lang="bn">বাংলা <small lang="en">Bengali</small></li>
+        <li>English</li>
+      </ul>
     </div>
-  </footer>
+  </div>
+</section>
+
+<section class="sec paper" aria-labelledby="why-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <h2 id="why-title">Built for the line, not the classroom.</h2>
+    </header>
+    <ul class="why-grid" role="list">
+      <li class="why reveal">
+        <span class="why-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <h3>Corrects during the task, not before it</h3>
+        <p>Videos and PDFs teach before the work starts. Ustaad watches the work itself and speaks up the moment a step is skipped, done out of order or done wrong.</p>
+      </li>
+      <li class="why reveal" style="--d:1">
+        <span class="why-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+        <h3>An ordinary phone. No headsets, no fixed cameras.</h3>
+        <p>Any Android phone with Chrome, on a stand at the station. It runs in the browser and installs to the home screen like an app.</p>
+      </li>
+      <li class="why reveal">
+        <span class="why-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg></span>
+        <h3>One demonstration, not a vision model per station</h3>
+        <p>There is no model to train for each station. One video of your best operator is enough to write the procedure and coach it.</p>
+      </li>
+      <li class="why reveal" style="--d:1">
+        <span class="why-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg></span>
+        <h3>In the worker’s own language</h3>
+        <p>Hindi, Tamil, Marathi, Telugu, Bengali or English. Nobody needs English to learn the job, and the senior operator can explain it in theirs.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec white" aria-labelledby="who-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <h2 id="who-title">For plants where the line never stops hiring.</h2>
+      <p class="lede">Mid-to-large factories with high workforce churn, starting with electronics and auto-component plants around Noida, Pune and Chennai.</p>
+    </header>
+    <ul class="who-grid" role="list">
+      <li class="who reveal"><p class="mono-label">Output</p><h3>Plant head</h3><p>New hires are coached at the station, without pulling your best operators off the line to shadow them for days.</p></li>
+      <li class="who reveal" style="--d:1"><p class="mono-label">Defects and audits</p><h3>Quality head</h3><p>See the steps that cause the most mistakes, and export step-by-step training records for ISO 9001 and IATF 16949 audits.</p></li>
+      <li class="who reveal" style="--d:2"><p class="mono-label">Attrition</p><h3>HR and training</h3><p>When people leave, the method stays. Every new or contract worker is coached from the same filmed procedure, in the language they’re comfortable in.</p></li>
+    </ul>
+    <ul class="users reveal" role="list" aria-label="On the floor">
+      <li><b>Senior operator</b><span>Films the task once, explaining it in their own words.</span></li>
+      <li><b>New or contract line worker</b><span>Is coached step by step, often more comfortable in Hindi, Tamil or Marathi than English.</span></li>
+      <li><b>Supervisor</b><span>Reviews each coached run and signs off the certification.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="cta-wrap" aria-labelledby="cta-title">
+  <div class="wrap">
+    <div class="cta-card reveal">
+      <h2 id="cta-title">Put Ustaad on one line for 30 days.</h2>
+      <p>We’ll help you film your first procedures and set up a station. Pilots are opening with plants around Noida, Pune and Chennai: be one of the first.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="/pilot">Request a pilot</a>
+        <a class="btn ghost" href="/pricing">See pricing <span class="arr" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="mark" href="/" aria-label="Ustaad home"><span class="mark-dot" aria-hidden="true"></span>Ustaad<span lang="hi">उस्ताद</span></a>
+      <p>A live AI coach for factory workers, in their own language, on an ordinary phone.</p>
+    </div>
+    <nav class="foot-nav" aria-label="Footer">
+      <a href="/how-it-works">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/pilot">Request a pilot</a>
+      <a href="/app">Open the app</a>
+    </nav>
+  </div>
+  <div class="wrap foot-base"><p>Built with Gemini on Google AI.</p><p>© 2026 Ustaad</p></div>
+</footer>
 </body>
-
 </html>
