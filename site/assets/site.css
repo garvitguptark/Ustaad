@@ -101,7 +101,7 @@ code { font: 600 .9em/1 var(--mono); background: var(--sand); padding: 2px 6px; 
 
 .menu-btn { display: none; }
 .nav-links { display: flex; align-items: center; gap: 6px; }
-.nav-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #3D332C; font-weight: 500; font-size: 15px; text-decoration: none; transition: color .15s, background-color .15s; }
+.nav-links a { display: inline-flex; white-space: nowrap; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #3D332C; font-weight: 500; font-size: 15px; text-decoration: none; transition: color .15s, background-color .15s; }
 .nav-links a:hover { color: var(--ink); background: rgba(20, 18, 15, 0.05); }
 .nav-links a[aria-current=page] { color: var(--d-ink); font-weight: 700; }
 .head-cta { display: inline-flex; align-items: center; }
@@ -1055,6 +1055,6 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
 .anchors a:hover { background: var(--d-card); border-color: var(--accent); }
 .anchors b { color: var(--accent); }
 .tier.feat { border: 2px solid var(--accent); }
-.mark { flex-wrap: wrap; row-gap: 3px; }
-.mark-tag { flex-basis: 100%; padding-left: 33px; margin-top: 2px; font: 700 15px/1.1 "Kalam", cursive; letter-spacing: 0; color: var(--accent); transform: rotate(-3deg); transform-origin: left center; }
+.mark { display: inline-grid; grid-template-columns: auto auto auto; justify-content: start; column-gap: 9px; row-gap: 3px; }
+.mark-tag { grid-column: 1 / -1; padding-left: 33px; margin-top: 2px; font: 700 15px/1.1 "Kalam", cursive; letter-spacing: 0; color: var(--accent); transform: rotate(-3deg); transform-origin: left center; }
 .mark-tag span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
