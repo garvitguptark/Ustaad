@@ -1068,3 +1068,16 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
 .dark .why { background: var(--d-card); border-color: var(--d-line); box-shadow: none; }
 .dark .why p { color: var(--d-muted); }
 .dark .why-ico { background: rgba(228, 87, 11, 0.16); color: var(--accent); }
+
+/* inner-page header: solid dark like the home hero, stripe underneath */
+.page-head { position: relative; background: var(--d-bg); color: var(--d-ink); border-bottom: 0; }
+.page-head::after { content: ""; position: absolute; inset: auto 0 0; height: 6px; background: var(--stripe); }
+.page-head.pull-under::after { display: none; }
+.page-head h1 { color: var(--d-ink); }
+.page-head h1 em { background: none; -webkit-text-fill-color: currentColor; color: var(--accent); }
+.page-head .lede { color: var(--d-muted); }
+.page-head .btn.line { background: transparent; color: var(--d-ink); border-color: var(--d-line); }
+.anchors a { background: var(--d-card); border-color: var(--d-line); color: var(--d-ink); }
+.anchors a:hover { background: var(--d-card); border-color: var(--accent); }
+.anchors b { color: var(--accent); }
+.tier.feat { border: 2px solid var(--accent); }
