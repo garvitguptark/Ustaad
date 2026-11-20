@@ -946,8 +946,6 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
 /* ---------- motion ---------- */
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes ring { to { box-shadow: 0 0 0 12px #E4570B00; } }
-@keyframes breathe { 50% { transform: scale(1.09); opacity: .75; } }
-@keyframes squeeze { 50% { transform: rotate(-7deg); } }
 @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 @keyframes drop { from { transform: translateY(-8px); opacity: 0; } }
 @keyframes marquee { to { transform: translateX(-50%); } }
@@ -969,8 +967,6 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
   .reveal.pre { opacity: 0; transform: translateY(14px); }
   .segs i.cur, .chip .dot { animation: pulse 1.2s infinite; }
   .orb.speaking { animation: ring 1s infinite; }
-  .screen .ret-in { animation: breathe 2.4s ease-in-out infinite; }
-  .screen[data-step="3"] .h-b { animation: squeeze 1.4s ease-in-out infinite; }
   html.js .demo .phone { animation: rise .8s var(--ease) .15s both; }
   .marquee-track { animation: marquee 45s linear infinite; }
   .wire-lines i { animation: flow-y 1.2s linear infinite; }
@@ -1019,7 +1015,7 @@ button.fake-btn.done { background: var(--good-soft); border-color: var(--good); 
 .hud-left { color: var(--d-ink); }
 .hud-val.good { color: var(--d-good); }
 .hud-val.bad { color: var(--d-bad); }
-.phone { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px #000, var(--shadow-float); }
+.phone { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px #000, var(--shadow-float); transform: translateZ(0); }
 .hc-langs { background: var(--d-bg); }
 .hc-langs button { color: var(--d-muted); }
 .hc-langs button:hover { color: var(--d-ink); }
