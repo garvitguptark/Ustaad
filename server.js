@@ -18,7 +18,7 @@ const ACCESS = process.env.ACCESS_CODE || '', PIN = process.env.SUPERVISOR_PIN |
 const MAX_VIDEO = 500 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+  '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.wav': 'audio/wav' };
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 

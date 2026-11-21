@@ -119,10 +119,19 @@ function voiceFor(langCode) {
   return own.find(v => /google/i.test(v.name)) || own.find(v => /in$/i.test(v.lang)) || own[0] || null;
 }
 const SPOKEN_MM = { hi: 'मिलीमीटर', ta: 'மில்லிமீட்டர்', en: 'millimetres' };
-function speakDemoVoice(text, langCode) {
+// Hindi and Tamil cards are pre-recorded (scripts/demo-voice.mjs): most devices have no voice for them.
+// clip = step 0-4, 5 = the "well done" line.
+const RECORDED = new Set(['hi', 'ta']), demoAudio = new Audio();
+function stopDemoVoice() { demoAudio.pause(); window.speechSynthesis?.cancel(); }
+function speakDemoVoice(text, langCode, clip) {
   try {
+    stopDemoVoice();
+    if (RECORDED.has(langCode) && clip != null) {
+      demoAudio.src = `/assets/voice/${langCode}-${clip}.wav`;
+      demoAudio.play().catch(() => {});
+      return true;
+    }
     if (!window.speechSynthesis) return false;
-    window.speechSynthesis.cancel();
     const voice = voiceFor(langCode);
     if (!voice) return false;
     const said = text.replace(/\s*[—–]\s*/g, ', ').replace(/⚠/g, '').replace(/(\d)\s*mm\b/g, `$1 ${SPOKEN_MM[langCode] || 'mm'}`);
@@ -278,22 +287,27 @@ function heroCoachCard() {
 
   const LANG_NAME = { hi: 'Hindi', ta: 'Tamil', en: 'English' };
   let lastLine = null;
-  const voiceOut = (text, lang) => {
-    const ok = speakDemoVoice(text, lang);
+  const voiceOut = (text, lang, clip) => {
+    const ok = speakDemoVoice(text, lang, clip);
     if (soundBtn) soundBtn.textContent = ok ? 'Voice on' : `No ${LANG_NAME[lang] || ''} voice on this device`;
   };
   // The voice reads the step card under the phone (what the trainee is told to do), not the caption on the screen.
   const cardWords = (L, i) => i < n ? L.steps[i].filter(Boolean).join(L.lang === 'hi' ? '। ' : '. ') : `${L.done} ${L.doneMsg}`;
-  const speak = async (text, lang, t, voiceText) => {
+  const speak = async (text, lang, t, voiceText, clip) => {
     orb.className = 'orb speaking';
-    if (voiceText) { lastLine = [voiceText, lang]; if (soundOn) voiceOut(voiceText, lang); }
-    if (reduce) { cap.textContent = text; orb.className = 'orb listening'; return true; }
-    const words = text.split(' ');
-    for (let i = 1; i <= words.length; i++) {
-      if (t !== token) return false;
-      cap.textContent = words.slice(0, i).join(' ');
-      if (!(await wait(165, t))) return false;
+    if (voiceText) { lastLine = [voiceText, lang, clip]; if (soundOn) voiceOut(...lastLine); }
+    if (reduce) cap.textContent = text;
+    else {
+      const words = text.split(' ');
+      for (let i = 1; i <= words.length; i++) {
+        if (t !== token) return false;
+        cap.textContent = words.slice(0, i).join(' ');
+        if (!(await wait(165, t))) return false;
+      }
     }
+    // with Voice on, the next step waits until the card has been read out (at most 10 s)
+    for (let k = 0; soundOn && k < 66 && ((!demoAudio.paused && !demoAudio.ended) || window.speechSynthesis?.speaking); k++)
+      if (!(await wait(150, t))) return false;
     orb.className = 'orb listening';
     return true;
   };
@@ -326,7 +340,7 @@ function heroCoachCard() {
         playDemoChime('ok');
         if (lastLine) voiceOut(...lastLine);
       } else {
-        window.speechSynthesis?.cancel();
+        stopDemoVoice();
       }
     });
   }
@@ -371,7 +385,7 @@ function heroCoachCard() {
           updateHud('watch', cur + 1);
         }
         progress(cur, errs);
-        if (!(await speak(say, L.lang, t, cur < n ? cardWords(L, cur) : null))) return;
+        if (!(await speak(say, L.lang, t, cur < n ? cardWords(L, cur) : null, cur))) return;
         if (!(await wait(1450, t))) return;
       }
       if (t !== token) return;
@@ -379,7 +393,7 @@ function heroCoachCard() {
       q('.c-over-h').textContent = L.done;
       q('.c-over-p').textContent = L.doneMsg;
       over.classList.add('show');
-      lastLine = [cardWords(L, n), L.lang]; if (soundOn) voiceOut(...lastLine);
+      lastLine = [cardWords(L, n), L.lang, n]; if (soundOn) voiceOut(...lastLine);
       if (reduce) return;
       if (!(await wait(3400, t))) return;
     }
