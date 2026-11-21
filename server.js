@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { db, SECRET, now, getProcedure, setSetting, dashboard, exportCsv, exportRobotDemo, searchProcedures, putFrame, getFrame, getRunFrame, frameSteps, deleteProcedure, deleteRun,putTranslation, stepMistakes, rewordStep } from './db.js';
-import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, youtubeId, rankModels, suggestRewording } from './gemini.js';
+import { LANGS, hasKey, listModels, sopModel, liveModel, buildProcedure, translateProcedure, ownScriptShare, youtubeId, rankModels, suggestRewording } from './gemini.js';
 import { handleCoach, stationListeners, notifyStationSignal } from './coach.js';
 
 const PORT = +process.env.PORT || 8000;
@@ -165,8 +165,9 @@ async function api(req, res, url) {
       if (p.status === 'ready' && lang && lang !== 'en' && LANGS[lang]) {
         const row = await db.get('SELECT data FROM translations WHERE proc_id = ? AND lang = ?', p.id, lang);
         try {
-          p.local = row ? JSON.parse(row.data) : await translateProcedure(p, lang);
-          if (!row) await putTranslation(p.id, lang, p.local);
+          const saved = row && JSON.parse(row.data), good = saved && ownScriptShare(saved, lang) >= 0.9; // older ones may be romanised
+          p.local = good ? saved : await translateProcedure(p, lang);
+          if (!good) await putTranslation(p.id, lang, p.local);
         } catch (e) { console.error('Translation failed:', e.message); } // the coach still speaks the language; cards fall back to English
       }
       return json(res, p);

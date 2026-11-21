@@ -19,6 +19,13 @@ for (const bad of ['** 「習慣了寵他，是我最溫柔的堅持。」 **', 
 for (const ok of ['स्वागत है! सबसे पहले अपनी सेफ्टी ग्लासेस पहन लीजिए।', 'சேஃப்டி கிளாசஸ் போட்டுக்கோங்க.', 'సేఫ్టీ గ్లాసెస్ పెట్టుకోండి.',
   'সেফটি গ্লাস পরুন।', 'Tighten the bolt with the spanner, 5 Nm.', 'पायरी पूर्ण झाली, शाब्बास!', 'Café-style 2*3 joint'])
   assert.ok(!NOT_COACHING.test(ok), ok);
+
+// ---------- translations must be in the language's own script ----------
+const { ownScriptShare } = await import('./gemini.js');
+for (const [t, l] of [['light ko on kaise kare', 'hi'], ['గోడ మీద ఉన్న лайт स्विच কে వెతకండి', 'te'], ['சுவரில் இருக்கும் light switch-ஐ கண்டுபிடிக்கவும்.', 'ta']])
+  assert.ok(ownScriptShare({ title: t }, l) < 0.9, `should be rejected: ${t}`);
+for (const [t, l] of [['ESD पट्टा और सुरक्षा चश्मा पहनिए, 5 mm', 'hi'], ['சுவரில் இருக்கிற லைட் ஸ்விட்சை கண்டுபிடியுங்கள்.', 'ta'], ['লাইট সুইচটা খুঁজো।', 'bn'], ['Strip 5 mm of insulation', 'en']])
+  assert.ok(ownScriptShare({ title: t }, l) >= 0.9, `should pass: ${t}`);
 const { skillStatus, exportCsv, exportRobotDemo, db, searchProcedures, putFrame, getFrame, putRunFrame, getRunFrame, frameSteps, deleteProcedure, deleteRun, dashboard, getSetting, setSetting, getProcedure, GUIDED, workerId, rewordStep, stepsAt, stepStats, stepMistakes } = await import('./db.js');
 
 // ---------- step tracking ----------

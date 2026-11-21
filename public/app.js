@@ -520,7 +520,7 @@ function train(preselect, qParams = new URLSearchParams()) {
       window.speechSynthesis?.speak(new SpeechSynthesisUtterance('')); // unlocks the phone's voice for guided mode
       go.disabled = true; go.textContent = t.preparing; store.set('worker', worker);
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: camera(), audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: camera(), audio: audioIn(store.get('speaker') !== '0') });
         try {
           const [proc, run] = await Promise.all([api(`procedures/${procId}?lang=${lang}`), api('runs', { json: { procId, worker, lang } })]);
           await coach({ ctx, stream, proc, runId: run.id, lang });
@@ -538,6 +538,10 @@ function train(preselect, qParams = new URLSearchParams()) {
 }
 
 const camera = () => ({ facingMode: store.get('facing') || 'user', width: { ideal: 1280 } });
+// Phones treat a microphone with echo cancellation as a phone call and play the coach through the earpiece.
+// Speaker mode (the default: the phone is on a stand) turns it off; the coach then can't hear itself because the
+// mic sends silence while the coach is talking (see the mic below). Earpiece mode is for earphones.
+const audioIn = speaker => ({ echoCancellation: !speaker, noiseSuppression: true, autoGainControl: true });
 
 async function coach({ ctx, stream, proc, runId, lang }) {
   const t = T[lang], n = proc.steps.length, text = i => proc.local?.steps[i] || proc.steps[i];
@@ -547,14 +551,21 @@ async function coach({ ctx, stream, proc, runId, lang }) {
   app.innerHTML = `<div class="coach">
     <video autoplay playsinline muted></video>
     <div class="c-top"><div class="segs">${proc.steps.map(() => '<i></i>').join('')}</div><span class="c-count"></span><span class="c-errs" hidden></span>
-      <button class="c-btn" id="flip" aria-label="Switch camera">⟲</button><button class="c-btn" id="stop" aria-label="Stop training">✕</button></div>
+      <button class="c-btn" id="spk"></button><button class="c-btn" id="flip" aria-label="Switch camera">⟲</button><button class="c-btn" id="stop" aria-label="Stop training">✕</button></div>
     <div class="c-bottom"><div class="c-voice"><span class="orb"></span><p class="c-caption">${t.connecting}</p></div>
       <div class="c-card"></div>
       <div class="c-guided" hidden><button class="btn" data-tap="flag_error">✗ ${esc(t.bad)}</button><button class="btn primary" data-tap="next_step">✓ ${esc(t.ok)}</button></div></div></div>`;
   const root = $('.coach'), video = $('video'), caption = $('.c-caption'), orb = $('.orb');
 
   // Guided mode (no AI coach): the phone reads each step aloud and the trainee taps when it is done or went wrong.
-  const say = words => { const tts = window.speechSynthesis; if (!tts) return; tts.cancel(); const u = new SpeechSynthesisUtterance(words); u.lang = VOICE[lang]; tts.speak(u); };
+  // Only a voice that speaks this language: an English fallback reads Hindi/Tamil script as noise. No voice = the caption alone.
+  const say = words => {
+    const tts = window.speechSynthesis; if (!tts) return; tts.cancel();
+    const own = tts.getVoices().filter(v => v.lang.replace('_', '-').toLowerCase().startsWith(lang));
+    const voice = own.find(v => /google/i.test(v.name)) || own.find(v => /in$/i.test(v.lang)) || own[0];
+    if (!voice) return;
+    const u = new SpeechSynthesisUtterance(words.replace(/\s*[—–]\s*/g, ', ')); u.voice = voice; u.lang = voice.lang; u.rate = 0.95; tts.speak(u);
+  };
   const sayStep = i => { const s = text(i); caption.textContent = s.instruction; say(`${t.step} ${i + 1}. ${s.instruction} ${s.safety_warning || ''}`); };
   app.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => {
     if (ws.readyState !== 1) return;
@@ -634,9 +645,22 @@ async function coach({ ctx, stream, proc, runId, lang }) {
   try { await ctx.resume(); await ctx.audioWorklet.addModule('/mic-worklet.js'); }
   catch (e) { return end(t.stopped, e.message, false); } // end() ignores this if the session is already over
   if (over) return; // the server ended the session while audio was starting
-  const mic = new AudioWorkletNode(ctx, 'mic'), micSrc = ctx.createMediaStreamSource(stream);
-  mic.port.onmessage = e => { if (ws.readyState === 1 && !guided) ws.send(e.data); };
+  const mic = new AudioWorkletNode(ctx, 'mic');
+  let micSrc = ctx.createMediaStreamSource(stream), speaker = store.get('speaker') !== '0';
+  // On the speaker, while the coach talks (and 0.4 s after), the mic sends silence so the coach doesn't hear itself.
+  mic.port.onmessage = e => { if (ws.readyState === 1 && !guided) ws.send(speaker && ctx.currentTime < playAt + 0.4 ? new ArrayBuffer(e.data.byteLength) : e.data); };
   micSrc.connect(mic); mic.connect(ctx.destination); // the worklet outputs silence; connecting it keeps it running
+  const drawSpk = () => { const b = $('#spk'); b.textContent = speaker ? '🔊' : '🎧'; b.setAttribute('aria-pressed', String(speaker)); b.setAttribute('aria-label', speaker ? 'Sound on speaker. Tap for earphones' : 'Sound for earphones. Tap for speaker'); };
+  drawSpk();
+  $('#spk').onclick = async () => {
+    speaker = !speaker; store.set('speaker', speaker ? '1' : '0'); drawSpk();
+    stream.getAudioTracks().forEach(tr => { tr.stop(); stream.removeTrack(tr); }); // phones allow one microphone at a time
+    try {
+      const track = (await navigator.mediaDevices.getUserMedia({ audio: audioIn(speaker) })).getAudioTracks()[0];
+      stream.addTrack(track); micSrc.disconnect();
+      micSrc = ctx.createMediaStreamSource(new MediaStream([track])); micSrc.connect(mic);
+    } catch (e) { caption.textContent = e.message; }
+  };
 
   // --- camera in: one frame a second ---
   const cv = document.createElement('canvas');

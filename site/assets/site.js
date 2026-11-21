@@ -109,16 +109,29 @@ function playDemoChime(kind) {
   } catch {}
 }
 
+// A voice that really speaks this language. Without one the browser falls back to an English voice,
+// which reads Hindi/Tamil script as noise and punctuation, so we stay silent instead.
+let voices = [];
+const loadVoices = () => { voices = window.speechSynthesis?.getVoices() || []; };
+loadVoices(); window.speechSynthesis?.addEventListener?.('voiceschanged', loadVoices);
+function voiceFor(langCode) {
+  const own = voices.filter(v => v.lang.replace('_', '-').toLowerCase().startsWith(langCode));
+  return own.find(v => /google/i.test(v.name)) || own.find(v => /in$/i.test(v.lang)) || own[0] || null;
+}
+const SPOKEN_MM = { hi: 'मिलीमीटर', ta: 'மில்லிமீட்டர்', en: 'millimetres' };
 function speakDemoVoice(text, langCode) {
   try {
-    if (!window.speechSynthesis) return;
+    if (!window.speechSynthesis) return false;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const map = { hi: 'hi-IN', ta: 'ta-IN', en: 'en-IN', mr: 'mr-IN', te: 'te-IN', bn: 'bn-IN' };
-    u.lang = map[langCode] || 'en-IN';
-    u.rate = 1.02;
+    const voice = voiceFor(langCode);
+    if (!voice) return false;
+    const said = text.replace(/\s*[—–]\s*/g, ', ').replace(/⚠/g, '').replace(/(\d)\s*mm\b/g, `$1 ${SPOKEN_MM[langCode] || 'mm'}`);
+    const u = new SpeechSynthesisUtterance(said);
+    u.voice = voice; u.lang = voice.lang;
+    u.rate = 0.95;
     window.speechSynthesis.speak(u);
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 // ---------- hero: full-size interactive live station phone mockup ----------
@@ -263,9 +276,17 @@ function heroCoachCard() {
     setTimeout(() => scr.classList.remove(`flash-${kind}`), 900);
   };
 
-  const speak = async (text, lang, t) => {
+  const LANG_NAME = { hi: 'Hindi', ta: 'Tamil', en: 'English' };
+  let lastLine = null;
+  const voiceOut = (text, lang) => {
+    const ok = speakDemoVoice(text, lang);
+    if (soundBtn) soundBtn.textContent = ok ? 'Voice on' : `No ${LANG_NAME[lang] || ''} voice on this device`;
+  };
+  // The voice reads the step card under the phone (what the trainee is told to do), not the caption on the screen.
+  const cardWords = (L, i) => i < n ? L.steps[i].filter(Boolean).join(L.lang === 'hi' ? '। ' : '. ') : `${L.done} ${L.doneMsg}`;
+  const speak = async (text, lang, t, voiceText) => {
     orb.className = 'orb speaking';
-    if (soundOn) speakDemoVoice(text, lang);
+    if (voiceText) { lastLine = [voiceText, lang]; if (soundOn) voiceOut(voiceText, lang); }
     if (reduce) { cap.textContent = text; orb.className = 'orb listening'; return true; }
     const words = text.split(' ');
     for (let i = 1; i <= words.length; i++) {
@@ -303,7 +324,7 @@ function heroCoachCard() {
       soundBtn.textContent = soundOn ? 'Voice on' : 'Voice';
       if (soundOn) {
         playDemoChime('ok');
-        if (cap.textContent) speakDemoVoice(cap.textContent, HERO_DEMO[activeIdx].lang);
+        if (lastLine) voiceOut(...lastLine);
       } else {
         window.speechSynthesis?.cancel();
       }
@@ -350,7 +371,7 @@ function heroCoachCard() {
           updateHud('watch', cur + 1);
         }
         progress(cur, errs);
-        if (!(await speak(say, L.lang, t))) return;
+        if (!(await speak(say, L.lang, t, cur < n ? cardWords(L, cur) : null))) return;
         if (!(await wait(1450, t))) return;
       }
       if (t !== token) return;
@@ -358,6 +379,7 @@ function heroCoachCard() {
       q('.c-over-h').textContent = L.done;
       q('.c-over-p').textContent = L.doneMsg;
       over.classList.add('show');
+      lastLine = [cardWords(L, n), L.lang]; if (soundOn) voiceOut(...lastLine);
       if (reduce) return;
       if (!(await wait(3400, t))) return;
     }

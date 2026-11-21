@@ -203,17 +203,32 @@ export async function suggestRewording(p, n, mistakes) {
 export async function translateProcedure(p, lang) {
   const src = { title: p.title, safety_gear: p.safety_gear, steps: p.steps.map(s => ({ instruction: s.instruction, quality_check: s.quality_check || '', safety_warning: s.safety_warning || '' })) };
   const str = { type: Type.STRING };
-  const res = await generate(ai(), {
+  const ask = () => generate(ai(), {
     model: process.env.MODEL_TRANSLATE || FALLBACKS[0], // a fast model: translating text is easy, and a trainee is waiting
-    contents: `Translate every string value in this factory work procedure into ${LANGS[lang]}, as spoken on an Indian shop floor: simple everyday words, ` +
-      `and keep tool names that workers say in English. Write in the ${LANGS[lang]} script, never in Latin letters (no Hinglish or romanised text), ` +
-      `except for those English tool names. Keep the structure, the order and the number of steps exactly the same. Keep empty strings empty.\n${JSON.stringify(src)}`,
+    contents: `Translate every string value in this factory work procedure into ${LANGS[lang]}, as spoken on an Indian shop floor: simple everyday words. ` +
+      `Tool and part names that workers say in English stay English words, but spelled in the ${LANGS[lang]} script as they sound. ` +
+      `Write everything in the ${LANGS[lang]} script only: never Latin letters (no romanised text) and never letters of any other script. Units like mm and acronyms like ESD may stay as they are. ` +
+      `The text is read aloud by a voice, so use normal sentence punctuation only, no symbols. ` +
+      `Keep the structure, the order and the number of steps exactly the same. Keep empty strings empty.\n${JSON.stringify(src)}`,
     config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT, properties: {
       title: str, safety_gear: { type: Type.ARRAY, items: str },
       steps: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { instruction: str, quality_check: str, safety_warning: str }, required: ['instruction'] } },
     }, required: ['title', 'steps'] } },
   }, 30000); // short text, and a trainee is waiting: if this fails, the cards stay in English
-  const t = JSON.parse(res.text);
-  if (t.steps?.length !== p.steps.length) throw new Error('Translation came back with a different number of steps.');
-  return t;
+  for (let attempt = 1; ; attempt++) {
+    const t = JSON.parse((await ask()).text);
+    if (t.steps?.length !== p.steps.length) throw new Error('Translation came back with a different number of steps.');
+    if (ownScriptShare(t, lang) >= 0.9) return t;
+    if (attempt === 3) throw new Error(`Translation into ${LANGS[lang]} came back in the wrong script.`);
+  }
+}
+
+// Share of a translation's letters written in its language's own script. Romanised "Hinglish", or words in another
+// script, push it down; acronyms (ESD) and units (mm) don't count.
+const SCRIPT = { en: 'Latin', hi: 'Devanagari', mr: 'Devanagari', ta: 'Tamil', te: 'Telugu', bn: 'Bengali' };
+export function ownScriptShare(t, lang) {
+  const text = JSON.stringify(t).replace(/"(title|steps|instruction|quality_check|safety_warning|safety_gear)"/g, '')
+    .replace(/\b([A-Z]{2,}|mm|cm|kg|Nm|V|A)\b/g, ''); // acronyms and units may stay in Latin letters
+  const letters = text.match(/[\p{L}\p{M}]/gu) || [], mine = new RegExp(`\\p{Script=${SCRIPT[lang] || 'Latin'}}`, 'u'); // marks = vowel signs
+  return letters.length ? letters.filter(c => mine.test(c)).length / letters.length : 1;
 }
