@@ -713,6 +713,7 @@ function pilotForm() {
       form.hidden = true;
       done.hidden = false;
       done.querySelector('h2').focus();
+      dispatchEvent(new Event('pilot-sent')); // counted by the A/B test (experiment.js)
     } catch (err) {
       msg.textContent = err instanceof TypeError ? 'We couldn’t reach the server. Check your connection and try again.' : err.message;
       btn.disabled = false;
