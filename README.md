@@ -11,6 +11,64 @@ Live AI coach for factory workers, in their own language, on an ordinary phone.
    If Gemini Live can't be reached, the coach switches to **guided mode**: the phone reads each step aloud and the trainee taps *Step done* or *Mistake*. Those runs are marked "Guided" for the supervisor and in the CSV, because no camera check confirmed them. Set `COACH_OFFLINE=1` to always use it.
 4. **Certify**: every run is logged step by step. A supervisor signs off, sees the skill matrix and the steps that cause mistakes, and exports training records as CSV.
 
+Live at https://ustaad-ud4h5kwvzq-el.a.run.app (website) and https://ustaad-ud4h5kwvzq-el.a.run.app/app (the app).
+
+## A/B test with Flagsmith (Toggle Wars, Track 01)
+
+The home page runs a real A/B test on the website's main buttons, served and measured with
+[Flagsmith Experimentation](https://docs.flagsmith.com/experimentation).
+
+**The question.** A plant manager landing on the home page sees two buttons. Do more of them take a first step if we
+ask for a pilot first, or if we let them try the coach first?
+
+| | Main (orange) button | Second button |
+| --- | --- | --- |
+| **control** | Request a pilot | Open live app → |
+| **try_first** | Try the live coach | Request a pilot → |
+
+**Hypothesis.** Leading with "Try the live coach" instead of "Request a pilot" gets more home page visitors to click a
+main hero button, because trying it costs them nothing.
+
+**How it is set up in Flagsmith**
+
+| Piece | Value |
+| --- | --- |
+| Feature flag | `hero_cta`, multivariate: control value `control`, one variation `try_first` (key `try_first`) |
+| Experiment | "Hero button: try first vs pilot first", 100% of visitors, split 50/50 |
+| Primary metric | **Hero button click**: event `hero_click`, Occurrence, higher is better |
+| Also tracked | **Pilot request**: event `pilot_request`, Occurrence (too rare to decide a four-day test, kept for later) |
+| Warehouse | Flagsmith's managed warehouse (Environment Settings → Warehouse) |
+
+**How the code uses it.** All of it is in [`site/assets/experiment.js`](site/assets/experiment.js), about 40 lines,
+loaded as a module on every website page:
+
+1. Loads the Flagsmith JS SDK (`@flagsmith/flagsmith@12.4.0`) and starts it with `enableEvents: true`.
+2. Gives each browser an anonymous, random visitor ID kept in `localStorage`, and identifies with it. Flagsmith buckets
+   on that ID, so a visitor sees the same version on every visit, and exposures and clicks join up per visitor.
+3. Calls `getExperimentFlag('hero_cta')`, which returns the visitor's version and records the exposure. For
+   `try_first` it swaps the two buttons' order, text and style.
+4. On a click on either hero button, sends `trackEvent('hero_click')` and waits for `flushEvents()` (at most 0.8 s)
+   before following the link, so the event isn't lost when the page changes.
+5. When the "Request a pilot" form is sent, [`site/assets/site.js`](site/assets/site.js) fires a `pilot-sent` browser
+   event, and `experiment.js` sends `trackEvent('pilot_request')`.
+
+It fails open: with no key, a blocked CDN, or Flagsmith unreachable, the page stays exactly as written (the control).
+No personal data goes to Flagsmith, only the random visitor ID and the two event names.
+
+**Run it with your own Flagsmith project**
+
+1. Sign up at [flagsmith.com](https://flagsmith.com) and open your project's environment.
+2. **Environment Settings → Warehouse**: choose **Flagsmith** and click **Enable**.
+3. **Features → Create Feature**: name `hero_cta`, enabled, value `control`. Add a variant with value and label `try_first`, weight 0.
+4. **Metrics → Create Metric** twice: `hero_click` and `pilot_request`, both Occurrence, higher is better.
+5. **SDK Keys**: copy the client-side environment key into `ENV_KEY` at the top of `site/assets/experiment.js`. It is
+   public by design. An empty key turns the test off.
+6. Deploy the site, then **Experiments → Create Experiment**: flag `hero_cta`, 100% rollout, split evenly, primary metric
+   "Hero button click", expected direction Increase. It starts immediately and locks the flag while it runs.
+7. To see your own version, open the home page; to land in the other one, clear `ustaad-visitor` from the site's local
+   storage and reload. Results appear on the experiment's page in Flagsmith (the first events can take a while to
+   process).
+
 ## On the shop floor
 
 - **Station QR cards.** Every procedure page shows a QR card to print and stick on the workstation. Scanning it (with the
@@ -84,18 +142,13 @@ https://YOUR-DOMAIN/manifest.webmanifest`), so there is no second codebase. That
 ## Live on Google Cloud
 
 Ustaad runs on Cloud Run in Mumbai (`asia-south1`), project `ustaad-515215`, at
-https://ustaad-762434999940.asia-south1.run.app. Its data lives in **AlloyDB Express** (PostgreSQL 18) in Singapore
-(`asia-southeast1`, cluster `ustaad-db`, instance `ustaad-primary`), because Express is not offered in India. For data
-residency in production, move to standard AlloyDB in `asia-south1`.
+https://ustaad-ud4h5kwvzq-el.a.run.app. Its data lives in a **Neon** PostgreSQL database in Singapore
+(`ap-southeast-1`). The app connects straight to it with `DATABASE_URL` (Neon's pooled connection string) and
+`DATABASE_SSL=verify`, so no proxy or extra container is needed. Any PostgreSQL works the same way. For data residency
+in production, move to a database hosted in India.
 
-Each Cloud Run instance runs two containers:
-
-| Container | Job |
-| --- | --- |
-| `app` | Ustaad itself, on port 8080. Starts only after `proxy` reports ready. |
-| `proxy` | Google's AlloyDB Auth Proxy (`gcr.io/alloydb-connectors/alloydb-auth-proxy`). Opens `127.0.0.1:5432` to AlloyDB with short-lived certificates tied to the Cloud Run service account, so the app connects with `DATABASE_SSL=off`. |
-
-The Cloud Run service account needs the roles `AlloyDB Client` and `Service Usage Consumer`, and `Cloud Run Builder` for source builds.
+Cloud Run scales to zero when nobody is using it (max one instance, session affinity for the live coach), so the first
+visit after a quiet spell takes a few seconds. The Cloud Run service account needs `Cloud Run Builder` for source builds.
 
 To release a new version:
 
@@ -104,22 +157,20 @@ gcloud builds submit --region asia-south1 --pack image=asia-south1-docker.pkg.de
 gcloud run services replace ustaad-service.yaml --region asia-south1
 ```
 
-`ustaad-service.yaml` describes both containers (image `ustaad:TAG`, the proxy and its `/startup` probe on port 9090,
-min and max one instance, session affinity, a 3600 s timeout) and the app's environment: `GEMINI_API_KEY`,
-`ACCESS_CODE`, `SUPERVISOR_PIN`, `DATABASE_URL=postgres://postgres:PASSWORD@127.0.0.1:5432/postgres` and
-`DATABASE_SSL=off`. It holds secrets, so it is kept outside the repository and never committed.
+`ustaad-service.yaml` describes the container (image `ustaad:TAG`, zero to one instance, session affinity, a 3600 s
+timeout) and the app's environment: `GEMINI_API_KEY`, `ACCESS_CODE`, `SUPERVISOR_PIN`, `DATABASE_URL`,
+`DATABASE_SSL=verify`, `PUBLIC_URL` and `YOUTUBE_API_KEY`. It holds secrets, so it is kept outside the repository and
+never committed.
 
-To change only the app's settings: `gcloud run services update ustaad --region asia-south1 --container app --update-env-vars KEY=VALUE`.
+To change only the app's settings: `gcloud run services update ustaad --region asia-south1 --update-env-vars KEY=VALUE`.
 
-## Copy data into AlloyDB
+## Copy local data into PostgreSQL
 
-From a computer, run the Auth Proxy locally (signed in with `gcloud auth print-access-token`, or application default
-credentials) and point the copy tool at it. It copies procedures, step pictures, translations and records once, and
-running it again adds nothing:
+The copy tool moves procedures, step pictures, translations and records from the local SQLite file into the database
+named by `DATABASE_URL`. Running it again adds nothing:
 
 ```bash
-docker run -d -p 127.0.0.1:55433:5432 gcr.io/alloydb-connectors/alloydb-auth-proxy:latest --address 0.0.0.0 --public-ip --token "$(gcloud auth print-access-token)" projects/ustaad-515215/locations/asia-southeast1/clusters/ustaad-db/instances/ustaad-primary
-DATABASE_URL=postgres://postgres:PASSWORD@127.0.0.1:55433/postgres DATABASE_SSL=off npm run copy-to-postgres
+DATABASE_URL='postgresql://USER:PASSWORD@HOST/DB' DATABASE_SSL=verify npm run copy-to-postgres
 ```
 
 The app creates its tables on first start. `npm test` runs against PostgreSQL too when `DATABASE_URL` points at an
@@ -132,10 +183,11 @@ empty, throwaway database.
 | `server.js` | Web server, API, access codes, static files |
 | `gemini.js` | Writes a procedure from a video, translates it, lists models |
 | `coach.js` | Bridges the phone to a Gemini Live session and logs every step and correction |
-| `db.js` | Storage: PostgreSQL/AlloyDB when `DATABASE_URL` is set, else SQLite in `data/`; search, skill matrix, CSV export |
+| `db.js` | Storage: PostgreSQL (Neon) when `DATABASE_URL` is set, else SQLite in `data/`; search, skill matrix, CSV export |
 | `public/` | The phone app (plain HTML, CSS and JavaScript, no build step) |
+| `site/` | The website; `site/assets/experiment.js` is the Flagsmith A/B test |
 | `test.js` | Self-check for step tracking, search and storage: `npm test` |
-| `copy-to-postgres.js` | One-time copy of local data into PostgreSQL/AlloyDB |
+| `copy-to-postgres.js` | One-time copy of local data into PostgreSQL |
 | `.agents/skills/ustaad-rules/` | Agent Skill: safety, records and secrets rules for coding agents |
 
 The Gemini key never leaves the server. Model names can be changed on the Supervisor screen.
@@ -144,5 +196,5 @@ The Gemini key never leaves the server. Model names can be changed on the Superv
 
 - Step pictures for YouTube links. Gemini watches the video on YouTube, so no key frames are saved.
 - Nano Banana step cards and separate TTS voice-overs. The cards use frames from the expert's video and the coach speaks live.
-- BigQuery analytics, and vector (meaning-based) search in AlloyDB.
+- BigQuery analytics, and vector (meaning-based) search.
 - Per-person logins. There is one access code per plant and one supervisor PIN.
