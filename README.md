@@ -55,6 +55,22 @@ loaded as a module on every website page:
 It fails open: with no key, a blocked CDN, or Flagsmith unreachable, the page stays exactly as written (the control).
 No personal data goes to Flagsmith, only the random visitor ID and the two event names.
 
+**What we found (as of 28 Nov 2026)**
+
+The experiment started on 24 Nov. Flagsmith shows 16 visitors enrolled. Two of them were our own checks: the go-live
+check on 24 Nov (landed in `try_first`, no click) and a labelled test click on 25 Nov (`test-visit-2026-11-25`, landed in
+control). Leaving those out:
+
+| Version | Real visitors | Clicked a hero button | Click rate |
+|---|---|---|---|
+| control ("Request a pilot" first) | 5 | 4 | 80% |
+| try_first ("Try the live coach" first) | 9 | 5 | 56% |
+
+Pilot first is ahead so far, which goes against our hypothesis, but 14 visitors is far too few to call a winner, and
+Flagsmith agrees: it has not computed a chance to be best yet. The test keeps running. When it ends, the winner rolls
+out by changing `hero_cta`'s value, with no redeploy. Next we want to test the coach itself: which way of explaining a
+step gets trainees through with fewer mistakes.
+
 **Run it with your own Flagsmith project**
 
 1. Sign up at [flagsmith.com](https://flagsmith.com) and open your project's environment.
