@@ -233,8 +233,12 @@ function capture() {
   app.innerHTML = shell('Film a task', `${keyNotice()}
     <form class="card stack" id="f">
       <div><label for="title">Task name</label><input type="text" id="title" maxlength="120" placeholder="e.g. Crimping the 6-pin connector"></div>
-      <label class="drop"><input type="file" id="video" accept="video/*" capture="environment">
-        <strong id="picked">Record or choose a video</strong><span class="muted small">Do the task at normal speed and say what you are doing, in any language. Keep it under 5 minutes.</span></label>
+      <div class="drop">
+        <strong id="picked">Record or choose a video</strong><span class="muted small">Do the task at normal speed and say what you are doing, in any language. Keep it under 5 minutes.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <label class="btn line"><input type="file" id="video" accept="video/*">Choose from files</label>
+          <label class="btn line"><input type="file" id="cam" accept="video/*" capture="environment">Record with camera</label>
+        </div></div>
       <div>
         <label for="yt">${S.youtube ? 'Or find a YouTube video' : 'Or paste a YouTube link'}</label>
         <div style="display:flex;gap:6px">
@@ -242,7 +246,7 @@ function capture() {
           ${S.youtube ? '<button type="button" class="btn sm line" id="btnYtSearch" style="flex:none">Search</button>' : ''}
         </div>
         <div id="ytBox" class="yt-results" hidden></div>
-        <p class="muted small" style="margin-top:6px">The video must be public. Gemini watches it on YouTube, so step pictures are not added.</p>
+        <p class="muted small" style="margin-top:6px">The video must be public: Gemini can't open unlisted or private videos. For those, download the video and choose it from files above. Gemini watches links on YouTube, so step pictures are not added.</p>
       </div>
       <fieldset class="models" id="models"><legend>Gemini models to try</legend><p class="muted small">Loading models…</p></fieldset>
       <button class="btn primary block">Build the procedure</button>
@@ -293,8 +297,14 @@ function capture() {
     c.querySelectorAll('button').forEach(b => b.onclick = () => { c.hidden = true; if (!b.dataset.a) $('#f').hidden = false; resolve(!!b.dataset.a); });
   });
 
-  $('#video').onchange = e => { const f = e.target.files[0]; if (f) { $('#picked').textContent = `${f.name} (${(f.size / 1e6).toFixed(0)} MB)`; $('#yt').value = ''; } };
-  $('#yt').oninput = () => { if ($('#yt').value.trim() && $('#video').files[0]) { $('#video').value = ''; $('#picked').textContent = 'Record or choose a video'; } };
+  // Two inputs: one opens the file picker, one opens the camera. Only one video is kept at a time.
+  const pickedFile = () => $('#video').files[0] || $('#cam').files[0];
+  const clearVideo = () => { $('#video').value = ''; $('#cam').value = ''; $('#picked').textContent = 'Record or choose a video'; };
+  ['#video', '#cam'].forEach((sel, i, all) => $(sel).onchange = e => {
+    const f = e.target.files[0];
+    if (f) { $(all[1 - i]).value = ''; $('#picked').textContent = `${f.name} (${(f.size / 1e6).toFixed(0)} MB)`; $('#yt').value = ''; }
+  });
+  $('#yt').oninput = () => { if ($('#yt').value.trim() && pickedFile()) clearVideo(); };
 
   const btnYt = $('#btnYtSearch');
   if (btnYt) btnYt.onclick = async () => {
@@ -318,7 +328,7 @@ function capture() {
         box.querySelectorAll('.yt-item').forEach(el => el.onclick = () => {
           $('#yt').value = el.dataset.url;
           if (!$('#title').value.trim()) $('#title').value = el.dataset.title;
-          $('#video').value = ''; $('#picked').textContent = 'Record or choose a video';
+          clearVideo();
           box.hidden = true;
         });
       }
@@ -331,7 +341,7 @@ function capture() {
   };
   $('#f').onsubmit = async e => {
     e.preventDefault();
-    const file = $('#video').files[0], link = $('#yt').value.trim(), stage = t => { $('#stage').textContent = t; }, bar = f => { $('#work .bar i').style.width = `${Math.round(f * 100)}%`; };
+    const file = pickedFile(), link = $('#yt').value.trim(), stage = t => { $('#stage').textContent = t; }, bar = f => { $('#work .bar i').style.width = `${Math.round(f * 100)}%`; };
     const models = chosen(), fail = t => { $('#err').hidden = false; $('#err').textContent = t; };
     if (!file && !link) return fail('Choose a video or paste a YouTube link.');
     if ($('#models input') && !models.length) return fail('Tick at least one Gemini model.');

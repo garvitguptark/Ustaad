@@ -144,7 +144,7 @@ export async function buildProcedure(source, onStage, { models, ask } = {}) {
     return p;
   } catch (e) {
     // A private, age-restricted or removed video fails inside Gemini with a vague message, so add the likely cause.
-    if (source.youtube && !e.busy && !/no steps|^Stopped/.test(e.message)) e.message += ' (The YouTube video must be public and not age-restricted.)';
+    if (source.youtube && !e.busy && !/no steps|^Stopped/.test(e.message)) e.message += ' (The YouTube video must be public, not unlisted, private or age-restricted. For an unlisted video, download it and upload the file instead.)';
     throw e;
   } finally {
     if (f) g.files.delete({ name: f.name }).catch(() => {});
