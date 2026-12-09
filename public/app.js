@@ -561,7 +561,7 @@ async function coach({ ctx, stream, proc, runId, lang }) {
   app.innerHTML = `<div class="coach">
     <video autoplay playsinline muted></video>
     <div class="c-top"><div class="segs">${proc.steps.map(() => '<i></i>').join('')}</div><span class="c-count"></span><span class="c-errs" hidden></span>
-      <button class="c-btn" id="spk"></button><button class="c-btn" id="flip" aria-label="Switch camera">⟲</button><button class="c-btn" id="stop" aria-label="Stop training">✕</button></div>
+      <button class="c-btn" id="spk"></button><label class="c-cam">Camera<select id="facing"><option value="user">Front</option><option value="environment">Back</option></select></label><button class="c-btn" id="stop" aria-label="Stop training">✕</button></div>
     <div class="c-bottom"><div class="c-voice"><span class="orb"></span><p class="c-caption">${t.connecting}</p></div>
       <div class="c-card"></div>
       <div class="c-guided" hidden><button class="btn" data-tap="flag_error">✗ ${esc(t.bad)}</button><button class="btn primary" data-tap="next_step">✓ ${esc(t.ok)}</button></div></div></div>`;
@@ -583,7 +583,7 @@ async function coach({ ctx, stream, proc, runId, lang }) {
     app.querySelectorAll('[data-tap]').forEach(x => { x.disabled = true; setTimeout(() => { x.disabled = false; }, 1200); }); // no double taps
   });
   $('.c-card').onclick = () => guided && sayStep(shown);
-  const setVideo = () => { video.srcObject = stream; video.classList.toggle('mirror', stream.getVideoTracks()[0]?.getSettings().facingMode !== 'environment'); };
+  const setVideo = () => { video.srcObject = stream; video.classList.toggle('mirror', (store.get('facing') || 'user') !== 'environment'); };
   setVideo();
 
   function drawStep(i) {
@@ -684,13 +684,19 @@ async function coach({ ctx, stream, proc, runId, lang }) {
 
   navigator.wakeLock?.request('screen').then(w => { wake = w; if (over) w.release(); }).catch(() => {}); // a phone on a stand must not go to sleep
 
-  $('#flip').onclick = async () => {
-    const facing = (store.get('facing') || 'user') === 'user' ? 'environment' : 'user';
-    try {
-      const next = (await navigator.mediaDevices.getUserMedia({ video: { ...camera(), facingMode: { exact: facing } } })).getVideoTracks()[0];
-      stream.getVideoTracks().forEach(tr => { tr.stop(); stream.removeTrack(tr); });
-      stream.addTrack(next); store.set('facing', facing); setVideo();
-    } catch {} // only one camera: nothing to switch to
+  // Most phones can't open a second camera while the first is still open, so stop the current one first.
+  const facingSel = $('#facing');
+  facingSel.value = store.get('facing') || 'user';
+  facingSel.onchange = async () => {
+    const want = facingSel.value, had = store.get('facing') || 'user';
+    const open = facing => navigator.mediaDevices.getUserMedia({ video: { ...camera(), facingMode: { exact: facing } } })
+      .catch(() => navigator.mediaDevices.getUserMedia({ video: { ...camera(), facingMode: facing } }));
+    stream.getVideoTracks().forEach(tr => { tr.stop(); stream.removeTrack(tr); });
+    let track;
+    try { track = (await open(want)).getVideoTracks()[0]; store.set('facing', want); }
+    catch { track = (await open(had).catch(() => null))?.getVideoTracks()[0]; facingSel.value = had; } // no such camera: go back
+    if (track) stream.addTrack(track);
+    video.srcObject = null; setVideo();
   };
   $('#stop').onclick = () => { finished ? end(t.done, t.doneMsg, true) : end(t.stopped, `${t.step} ${Math.min(cur + 1, n)}/${n}`, false); };
 

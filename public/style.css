@@ -111,6 +111,8 @@ input[type=text], input[type=password], input[type=search], select { width: 100%
 .segs i.cur { background: var(--accent); animation: pulse 1.2s infinite; }
 .c-count { font: 600 15px ui-monospace, monospace; }
 .c-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: #0009; color: #fff; font-size: 18px; cursor: pointer; flex: none; }
+.c-cam { display: flex; flex-direction: column; gap: 2px; font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #fffc; flex: none; }
+.c-cam select { height: 32px; border-radius: 8px; border: 0; background: #0009; color: #fff; font: 500 15px system-ui, sans-serif; padding: 0 6px; text-transform: none; }
 .c-bottom { position: absolute; inset: auto 0 0; padding: 60px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, #000D 45%); }
 .c-voice { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-bottom: 10px; }
 .orb { width: 14px; height: 14px; border-radius: 50%; background: #fff8; flex: none; }
