@@ -38,6 +38,16 @@ for (const [l, [search, none]] of Object.entries(TS)) Object.assign(T[l], { sear
 // Guided mode buttons, per language: [step done, mistake]. The phone's own voice reads steps in VOICE's language.
 const TG = { en: ['Step done', 'Mistake'], hi: ['चरण पूरा', 'गलती'], ta: ['படி முடிந்தது', 'தவறு'], mr: ['पायरी पूर्ण', 'चूक'], te: ['దశ పూర్తయింది', 'తప్పు'], bn: ['ধাপ শেষ', 'ভুল'] };
 for (const [l, [ok, bad]] of Object.entries(TG)) Object.assign(T[l], { ok, bad });
+// Everything else on the trainee screens, per language, so a trainee who picks a language sees only that language.
+const TX = {
+  en: { scan: 'Scan QR', scanTitle: 'Scan station QR', scanHint: 'Point the camera at the station code', cancel: 'Cancel', noScan: "This browser can't scan codes. Scan the station QR with the phone's camera app instead, or paste its link here:", noMatch: 'This code does not match any task here.', camFail: 'Camera not available.', camera: 'Camera', front: 'Front', back: 'Back', needCam: 'Ustaad needs the camera and microphone. Allow them in the browser and try again.', noCam: 'No camera or microphone found. On a phone, open the app over https.', noTasks: 'No task has been filmed yet.', film: 'Film a task', spkOn: 'Sound on speaker. Tap for earphones', spkOff: 'Sound for earphones. Tap for speaker', stopRun: 'Stop training' },
+  hi: { scan: 'QR स्कैन करें', scanTitle: 'स्टेशन का QR स्कैन करें', scanHint: 'कैमरा स्टेशन के कोड की ओर करें', cancel: 'रद्द करें', noScan: 'यह ब्राउज़र कोड स्कैन नहीं कर सकता। फ़ोन के कैमरा ऐप से स्टेशन का QR स्कैन करें, या उसका लिंक यहाँ डालें:', noMatch: 'यह कोड यहाँ किसी काम से मेल नहीं खाता।', camFail: 'कैमरा उपलब्ध नहीं है।', camera: 'कैमरा', front: 'सामने', back: 'पीछे', needCam: 'उस्ताद को कैमरा और माइक्रोफ़ोन चाहिए। ब्राउज़र में अनुमति दें और फिर कोशिश करें।', noCam: 'कैमरा या माइक्रोफ़ोन नहीं मिला। फ़ोन पर ऐप https से खोलें।', noTasks: 'अभी तक किसी काम का वीडियो नहीं बना है।', film: 'काम का वीडियो बनाएँ', spkOn: 'आवाज़ स्पीकर पर। ईयरफ़ोन के लिए दबाएँ', spkOff: 'आवाज़ ईयरफ़ोन पर। स्पीकर के लिए दबाएँ', stopRun: 'ट्रेनिंग रोकें' },
+  ta: { scan: 'QR ஸ்கேன் செய்', scanTitle: 'நிலைய QR ஐ ஸ்கேன் செய்யவும்', scanHint: 'கேமராவை நிலையக் குறியீட்டை நோக்கிக் காட்டவும்', cancel: 'ரத்துசெய்', noScan: 'இந்த உலாவியால் குறியீடுகளை ஸ்கேன் செய்ய முடியாது. தொலைபேசியின் கேமரா செயலியில் நிலைய QR ஐ ஸ்கேன் செய்யவும், அல்லது அதன் இணைப்பை இங்கே ஒட்டவும்:', noMatch: 'இந்தக் குறியீடு இங்குள்ள எந்த வேலையுடனும் பொருந்தவில்லை.', camFail: 'கேமரா கிடைக்கவில்லை.', camera: 'கேமரா', front: 'முன்', back: 'பின்', needCam: 'உஸ்தாதுக்கு கேமராவும் மைக்ரோஃபோனும் தேவை. உலாவியில் அனுமதித்து மீண்டும் முயற்சிக்கவும்.', noCam: 'கேமரா அல்லது மைக்ரோஃபோன் கிடைக்கவில்லை. தொலைபேசியில் செயலியை https வழியாகத் திறக்கவும்.', noTasks: 'இதுவரை எந்த வேலையும் படமாக்கப்படவில்லை.', film: 'ஒரு வேலையைப் படமாக்கு', spkOn: 'ஒலி ஸ்பீக்கரில். இயர்ஃபோனுக்குத் தட்டவும்', spkOff: 'ஒலி இயர்ஃபோனில். ஸ்பீக்கருக்குத் தட்டவும்', stopRun: 'பயிற்சியை நிறுத்து' },
+  mr: { scan: 'QR स्कॅन करा', scanTitle: 'स्टेशनचा QR स्कॅन करा', scanHint: 'कॅमेरा स्टेशनच्या कोडकडे धरा', cancel: 'रद्द करा', noScan: 'हा ब्राउझर कोड स्कॅन करू शकत नाही. फोनच्या कॅमेरा ॲपने स्टेशनचा QR स्कॅन करा, किंवा त्याची लिंक इथे टाका:', noMatch: 'हा कोड इथल्या कोणत्याही कामाशी जुळत नाही.', camFail: 'कॅमेरा उपलब्ध नाही.', camera: 'कॅमेरा', front: 'समोरचा', back: 'मागचा', needCam: 'उस्तादला कॅमेरा आणि मायक्रोफोन लागतो. ब्राउझरमध्ये परवानगी द्या आणि पुन्हा प्रयत्न करा.', noCam: 'कॅमेरा किंवा मायक्रोफोन सापडला नाही. फोनवर ॲप https ने उघडा.', noTasks: 'अजून कोणत्याही कामाचा व्हिडिओ बनवलेला नाही.', film: 'कामाचा व्हिडिओ बनवा', spkOn: 'आवाज स्पीकरवर. इयरफोनसाठी दाबा', spkOff: 'आवाज इयरफोनवर. स्पीकरसाठी दाबा', stopRun: 'प्रशिक्षण थांबवा' },
+  te: { scan: 'QR స్కాన్ చేయండి', scanTitle: 'స్టేషన్ QR స్కాన్ చేయండి', scanHint: 'కెమెరాను స్టేషన్ కోడ్ వైపు చూపండి', cancel: 'రద్దు చేయండి', noScan: 'ఈ బ్రౌజర్ కోడ్‌లను స్కాన్ చేయలేదు. ఫోన్ కెమెరా యాప్‌తో స్టేషన్ QR స్కాన్ చేయండి, లేదా దాని లింక్‌ను ఇక్కడ పేస్ట్ చేయండి:', noMatch: 'ఈ కోడ్ ఇక్కడ ఏ పనికీ సరిపోలలేదు.', camFail: 'కెమెరా అందుబాటులో లేదు.', camera: 'కెమెరా', front: 'ముందు', back: 'వెనుక', needCam: 'ఉస్తాద్‌కు కెమెరా మరియు మైక్రోఫోన్ అవసరం. బ్రౌజర్‌లో అనుమతించి మళ్ళీ ప్రయత్నించండి.', noCam: 'కెమెరా లేదా మైక్రోఫోన్ కనబడలేదు. ఫోన్‌లో యాప్‌ను https ద్వారా తెరవండి.', noTasks: 'ఇంకా ఏ పనీ చిత్రీకరించబడలేదు.', film: 'ఒక పనిని చిత్రీకరించండి', spkOn: 'శబ్దం స్పీకర్‌లో. ఇయర్‌ఫోన్‌ల కోసం నొక్కండి', spkOff: 'శబ్దం ఇయర్‌ఫోన్‌లలో. స్పీకర్ కోసం నొక్కండి', stopRun: 'శిక్షణ ఆపండి' },
+  bn: { scan: 'QR স্ক্যান করুন', scanTitle: 'স্টেশনের QR স্ক্যান করুন', scanHint: 'ক্যামেরা স্টেশনের কোডের দিকে ধরুন', cancel: 'বাতিল', noScan: 'এই ব্রাউজার কোড স্ক্যান করতে পারে না। ফোনের ক্যামেরা অ্যাপ দিয়ে স্টেশনের QR স্ক্যান করুন, বা তার লিংক এখানে দিন:', noMatch: 'এই কোড এখানকার কোনো কাজের সঙ্গে মেলেনি।', camFail: 'ক্যামেরা পাওয়া যাচ্ছে না।', camera: 'ক্যামেরা', front: 'সামনের', back: 'পিছনের', needCam: 'উস্তাদের ক্যামেরা আর মাইক্রোফোন লাগবে। ব্রাউজারে অনুমতি দিয়ে আবার চেষ্টা করুন।', noCam: 'ক্যামেরা বা মাইক্রোফোন পাওয়া যায়নি। ফোনে অ্যাপটি https দিয়ে খুলুন।', noTasks: 'এখনও কোনো কাজের ভিডিও করা হয়নি।', film: 'একটি কাজের ভিডিও করুন', spkOn: 'শব্দ স্পিকারে। ইয়ারফোনের জন্য চাপুন', spkOff: 'শব্দ ইয়ারফোনে। স্পিকারের জন্য চাপুন', stopRun: 'প্রশিক্ষণ থামান' },
+};
+for (const [l, words] of Object.entries(TX)) Object.assign(T[l], words);
 const VOICE = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', mr: 'mr-IN', te: 'te-IN', bn: 'bn-IN' };
 
 const shell = (title, body, wide = false) => `<div class="stripe"></div><div class="page ${wide ? 'wide' : ''}">
@@ -121,18 +131,18 @@ function renderQrSvg(url, dim = 200) {
 }
 
 // Scans for QR code using device camera via native BarcodeDetector or returns null if unsupported
-async function startQrScanner(onDetected, onCancel) {
+async function startQrScanner(t, onDetected, onCancel) {
   if (!('BarcodeDetector' in window)) { // iPhones and most desktop browsers: their own camera app opens the QR link directly
-    const manual = prompt('This browser cannot scan codes. Scan the station QR with the phone\'s camera app instead, or paste its link here:');
+    const manual = prompt(t.noScan);
     if (manual) onDetected(manual);
     else onCancel?.();
     return;
   }
   const modal = document.createElement('div');
   modal.className = 'qr-modal';
-  modal.innerHTML = `<h2>Scan Station QR</h2><p class="muted small" style="margin-bottom:12px;color:#eee">Point camera at the station code</p>
+  modal.innerHTML = `<h2>${esc(t.scanTitle)}</h2><p class="muted small" style="margin-bottom:12px;color:#eee">${esc(t.scanHint)}</p>
     <div style="position:relative;display:grid;place-items:center"><video autoplay playsinline muted></video><div class="qr-reticle"></div></div>
-    <button class="btn sm" id="closeQr" style="margin-top:16px">Cancel</button>`;
+    <button class="btn sm" id="closeQr" style="margin-top:16px">${esc(t.cancel)}</button>`;
   document.body.appendChild(modal);
 
   const video = modal.querySelector('video'), closeBtn = modal.querySelector('#closeQr');
@@ -168,7 +178,7 @@ async function startQrScanner(onDetected, onCancel) {
     loop();
   } catch (err) {
     stop();
-    alert('Camera access denied or unavailable: ' + err.message);
+    alert(t.camFail);
     onCancel?.();
   }
 }
@@ -478,7 +488,7 @@ function train(preselect, qParams = new URLSearchParams()) {
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <label for="tq" style="margin:0">${t.task}</label>
-            <button type="button" class="btn sm" id="btnScanQr" style="min-height:34px;padding:0 10px;font-size:13px">Scan QR</button>
+            <button type="button" class="btn sm" id="btnScanQr" style="min-height:34px;padding:0 10px;font-size:13px">${esc(t.scan)}</button>
           </div>
           <input type="search" id="tq" placeholder="${esc(t.search)}" autocomplete="off" value="${esc(query)}">
           <div class="pick" id="tres" role="listbox" aria-label="${esc(t.task)}"></div>
@@ -487,11 +497,11 @@ function train(preselect, qParams = new URLSearchParams()) {
           <datalist id="workers">${S.workers.map(w => `<option value="${esc(w)}">`).join('')}</datalist></div>
         <p class="notice bad" id="err" hidden></p>
         <button class="btn primary block" id="go">${t.start}</button>
-      </form>` : `<div class="card stack"><p>No task has been filmed yet.</p><a class="btn primary block" href="#/capture">Film a task</a></div>`}`);
+      </form>` : `<div class="card stack"><p>${esc(t.noTasks)}</p><a class="btn primary block" href="#/capture">${esc(t.film)}</a></div>`}`);
     app.querySelectorAll('.langs button').forEach(b => b.onclick = () => { lang = b.dataset.l; store.set('lang', lang); draw(); });
     const btnScan = $('#btnScanQr');
     if (btnScan) btnScan.onclick = () => {
-      startQrScanner(code => {
+      startQrScanner(t, code => {
         // Parse raw QR data: could be a full URL like .../app#/train?proc=ID&lang=LANG or just an ID
         try {
           const urlMatch = code.match(/proc=([^&]+)/);
@@ -501,10 +511,10 @@ function train(preselect, qParams = new URLSearchParams()) {
           if (targetId && ready.some(p => p.id === targetId)) {
             sel = targetId; userPicked = true; draw();
           } else {
-            alert('Scanned code did not match any active task in this plant.');
+            alert(t.noMatch);
           }
         } catch {
-          alert('Could not parse QR code: ' + code);
+          alert(t.noMatch);
         }
       });
     };
@@ -539,8 +549,8 @@ function train(preselect, qParams = new URLSearchParams()) {
         ctx.close().catch(() => {});
         go.disabled = false; go.textContent = t.start;
         $('#err').hidden = false;
-        $('#err').textContent = err.name === 'NotAllowedError' ? 'Ustaad needs the camera and microphone. Allow them in the browser and try again.'
-          : err.name === 'NotFoundError' || !navigator.mediaDevices ? 'No camera or microphone found. On a phone, open the app over https.' : err.message;
+        $('#err').textContent = err.name === 'NotAllowedError' ? t.needCam
+          : err.name === 'NotFoundError' || !navigator.mediaDevices ? t.noCam : err.message;
       }
     };
   };
@@ -561,7 +571,7 @@ async function coach({ ctx, stream, proc, runId, lang }) {
   app.innerHTML = `<div class="coach">
     <video autoplay playsinline muted></video>
     <div class="c-top"><div class="segs">${proc.steps.map(() => '<i></i>').join('')}</div><span class="c-count"></span><span class="c-errs" hidden></span>
-      <button class="c-btn" id="spk"></button><label class="c-cam">Camera<select id="facing"><option value="user">Front</option><option value="environment">Back</option></select></label><button class="c-btn" id="stop" aria-label="Stop training">✕</button></div>
+      <button class="c-btn" id="spk"></button><label class="c-cam">${esc(t.camera)}<select id="facing"><option value="user">${esc(t.front)}</option><option value="environment">${esc(t.back)}</option></select></label><button class="c-btn" id="stop" aria-label="${esc(t.stopRun)}">✕</button></div>
     <div class="c-bottom"><div class="c-voice"><span class="orb"></span><p class="c-caption">${t.connecting}</p></div>
       <div class="c-card"></div>
       <div class="c-guided" hidden><button class="btn" data-tap="flag_error">✗ ${esc(t.bad)}</button><button class="btn primary" data-tap="next_step">✓ ${esc(t.ok)}</button></div></div></div>`;
@@ -660,7 +670,7 @@ async function coach({ ctx, stream, proc, runId, lang }) {
   // On the speaker, while the coach talks (and 0.4 s after), the mic sends silence so the coach doesn't hear itself.
   mic.port.onmessage = e => { if (ws.readyState === 1 && !guided) ws.send(speaker && ctx.currentTime < playAt + 0.4 ? new ArrayBuffer(e.data.byteLength) : e.data); };
   micSrc.connect(mic); mic.connect(ctx.destination); // the worklet outputs silence; connecting it keeps it running
-  const drawSpk = () => { const b = $('#spk'); b.textContent = speaker ? '🔊' : '🎧'; b.setAttribute('aria-pressed', String(speaker)); b.setAttribute('aria-label', speaker ? 'Sound on speaker. Tap for earphones' : 'Sound for earphones. Tap for speaker'); };
+  const drawSpk = () => { const b = $('#spk'); b.textContent = speaker ? '🔊' : '🎧'; b.setAttribute('aria-pressed', String(speaker)); b.setAttribute('aria-label', speaker ? t.spkOn : t.spkOff); };
   drawSpk();
   $('#spk').onclick = async () => {
     speaker = !speaker; store.set('speaker', speaker ? '1' : '0'); drawSpk();
