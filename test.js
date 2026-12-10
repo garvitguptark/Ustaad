@@ -12,6 +12,13 @@ assert.equal(speechOnly('<no speech>{pause}'), '');
 assert.equal(speechOnly('नमस्ते! <no spe'), 'नमस्ते!');               // a marker split across pieces is held back until it closes
 assert.equal(speechOnly('**Step 2** place it [aside] --- now'), 'Step 2 place it now');
 
+// Safety gear first: until a second check of the camera picture confirms the gear is worn, step 1 cannot be confirmed.
+const g = { cur: 0, total: 2, gearOk: false };
+assert.match(applyToolCall(g, 'next_step', { step_number: 1 }).result, /safety gear/);
+assert.equal(g.cur, 0);
+g.gearOk = true;
+assert.equal(applyToolCall(g, 'next_step', { step_number: 1 }).client.type, 'step');
+
 // ---------- off-task coach replies are caught ----------
 for (const bad of ['** 「習慣了寵他，是我最溫柔的堅持。」 **', '**3. 簡約文藝版（適合IG排版、限動文字）**', '안녕하세요', 'Привет', 'مرحبا',
   '**Assessing the image** I am checking step 1', '# Plan\nCall next_step'])
@@ -181,6 +188,13 @@ call('a2', 'flag_error', { step_number: 1, kind: 'incorrect', detail: 'loose' })
 await new Promise(r => setTimeout(r, 300));
 db.run = dbRun;
 assert.deepEqual(sessions[1].answers.map(a => a.functionResponses[0].id), ['a1', 'a2']);
+// The trainee only says they wear the gear: with no camera picture checked, the coach can't start step 1.
+call('a3', 'next_step', { step_number: 1, seen: 'helmet' });
+call('a4', 'confirm_safety_gear', { seen: 'helmet' });
+await new Promise(r => setTimeout(r, 300));
+const said = id => sessions[1].answers.find(a => a.functionResponses[0].id === id).functionResponses[0].response.result;
+assert.match(said('a3'), /safety gear has not been confirmed/);
+assert.match(said('a4'), /^Not confirmed/);
 on.close(); await new Promise(r => setTimeout(r, 100));
 
 await db.close();

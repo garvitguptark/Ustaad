@@ -12,6 +12,8 @@ const tools = [{ functionDeclarations: [
     parameters: { type: Type.OBJECT, properties: { step_number: stepNo,
       kind: { type: Type.STRING, enum: ['skipped', 'wrong_order', 'incorrect', 'safety_gear', 'cannot_see'] },
       detail: { type: Type.STRING, description: 'One short English sentence saying what went wrong' } }, required: ['step_number', 'kind', 'detail'] } },
+  { name: 'confirm_safety_gear', description: 'Call once you have SEEN on camera that the trainee is wearing all the required safety gear. A second checker then looks at the same picture; step 1 can only be confirmed after this answers Confirmed.',
+    parameters: { type: Type.OBJECT, properties: { seen: { type: Type.STRING, description: 'What you see in the newest camera picture that proves the gear is worn' } }, required: ['seen'] } },
   { name: 'show_card', description: 'Show the picture card of a step on the trainee\'s screen, for example when they ask about it.',
     parameters: { type: Type.OBJECT, properties: { step_number: stepNo }, required: ['step_number'] } },
 ] }];
@@ -44,6 +46,7 @@ export function applyToolCall(state, name, args = {}) {
   if (name === 'next_step') {
     if (n <= state.cur) return { result: `Step ${n} was already confirmed. The current step is ${on}.` };
     if (n > on) return { result: `Not accepted. Step ${on} has not been confirmed yet. Check step ${on} first. Never skip a step.` };
+    if (state.gearOk === false) return { result: 'Not accepted. The safety gear has not been confirmed on camera yet. Ask the trainee to show you they are wearing it, then call confirm_safety_gear.' };
     state.cur = n;
     const done = state.cur === state.total;
     return { event: { kind: 'step', step: n }, client: done ? { type: 'complete', cur: n } : { type: 'step', cur: n },
@@ -70,7 +73,7 @@ SAFETY GEAR REQUIRED: ${p.safety_gear?.join(', ') || 'none listed'}
 STEPS: ${JSON.stringify(steps)}
 
 HOW TO COACH
-- ${cur ? `The trainee has already finished steps 1 to ${cur}. Carry on from step ${cur + 1}.` : 'Greet the trainee in one sentence, check on camera that they wear the safety gear, then begin step 1.'}
+- ${cur ? `The trainee has already finished steps 1 to ${cur}. Carry on from step ${cur + 1}.` : 'Greet the trainee in one sentence. Then ask them to show you on camera that they wear the safety gear, and call confirm_safety_gear. Begin step 1 only after it answers Confirmed. Never take their word for it: hair, a cap, or gear held in the hand or lying nearby is not being worn.'}
 - Say what to do for the current step, then watch. Do not talk while they work unless something is wrong or they ask.
 - Compare what you see with "done_right_looks_like". Only when the newest picture clearly shows the step done right on the real work, call next_step, with what you see in its "seen" field.
 - A second checker looks at the same picture. Wait for next_step to answer "Confirmed" before you praise the step or give the next one. If it answers "Not confirmed", the step is NOT done: kindly tell the trainee what you need to see, then check again.
@@ -91,7 +94,11 @@ export async function handleCoach(ws, runId) {
   const p = run && await getProcedure(run.proc_id);
   if (!p || p.status !== 'ready' || run.ended) return ws.close(4004, 'Unknown or finished run');
 
-  const state = { cur: run.cur, total: p.steps.length };
+  // gearOk: false until a second check of the camera picture sees the safety gear worn; step 1 waits for it.
+  const gear = p.safety_gear?.join(', ') || '';
+  const state = { cur: run.cur, total: p.steps.length, gearOk: !gear || run.cur > 0 };
+  const gearCheck = { instruction: `Put on the safety gear: ${gear}`, what_it_looks_like: `The trainee is clearly wearing all of this on their body in the picture: ${gear}. ` +
+    'Hair, a cap, or gear held in the hand or lying nearby does not count. If their head and body are not visible, the answer is done=false.' };
   // What the station light shows (public/light.html): which step is being worked on, confirmed, on hold, done or stopped.
   const signal = (status, extra) => notifyStationSignal({ runId, procId: p.id, taskTitle: p.title, worker: run.worker, step: state.cur + 1, total: state.total, status, ...extra });
   let lastFrame = '', lastFrameAt = 0, lastCheckAt = 0; // newest camera picture, for the second check
@@ -104,7 +111,8 @@ export async function handleCoach(ws, runId) {
   const nudge = setInterval(() => {
     if (!session || speaking || state.cur >= state.total || Date.now() - quietSince < NUDGE_MS) return;
     quietSince = Date.now();
-    session.sendRealtimeInput({ text: `[camera check, not the trainee speaking] Look at the newest camera picture. Only if it clearly shows step ${state.cur + 1} finished on the real work, call next_step. ` +
+    session.sendRealtimeInput({ text: `[camera check, not the trainee speaking] Look at the newest camera picture. ` + (state.gearOk ? `Only if it clearly shows step ${state.cur + 1} finished on the real work, call next_step. `
+      : 'Only if it clearly shows the trainee wearing the safety gear, call confirm_safety_gear. ') +
       `If you see a mistake or missing safety gear, call flag_error and correct it in ${LANGS[run.lang]}. If the trainee is still working, or nothing has changed, say nothing at all. Never describe the picture.` });
   }, 1000);
   const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
@@ -156,15 +164,15 @@ export async function handleCoach(ws, runId) {
   }
 
   // Before a step counts, a second model must agree the newest camera picture shows it done (see verifyStep).
-  async function checkStep(i) {
+  async function checkStep(i) { // i = -1: the safety gear
     if (!lastFrame || Date.now() - lastFrameAt > 5000)
       return 'Not confirmed: there is no recent camera picture. Ask the trainee to hold the work in front of the camera.';
     if (Date.now() - lastCheckAt < 3000) return 'Not confirmed yet: a check just ran. Wait a moment, then look again.';
     lastCheckAt = Date.now();
-    const v = await verifyStep(p.steps[i], lastFrame);
-    console.log(`run ${runId.slice(0, 8)} step ${i + 1} check by ${v.model || 'none'}: ${v.done ? 'yes' : 'no'}, ${v.reason}`);
+    const v = await verifyStep(i < 0 ? gearCheck : p.steps[i], lastFrame);
+    console.log(`run ${runId.slice(0, 8)} ${i < 0 ? 'safety gear' : `step ${i + 1}`} check by ${v.model || 'none'}: ${v.done ? 'yes' : 'no'}, ${v.reason}`);
     if (v.done) {
-      if (lastFrame) putRunFrame(runId, i + 1, Buffer.from(lastFrame, 'base64')).catch(e => console.warn('Could not save confirmed run frame:', e.message));
+      if (i >= 0) putRunFrame(runId, i + 1, Buffer.from(lastFrame, 'base64')).catch(e => console.warn('Could not save confirmed run frame:', e.message));
       return '';
     }
     return v.busy ? 'Not confirmed: the picture could not be double-checked just now. Ask the trainee to keep the finished work steady in front of the camera, then check again.'
@@ -187,12 +195,21 @@ export async function handleCoach(ws, runId) {
     return r.result;
   }
 
+  function gearConfirmed() {
+    state.gearOk = true;
+    logEvent(runId, 'note', 1, `safety gear seen on camera: ${gear}`).catch(() => {});
+    return 'Confirmed: the safety gear is on. Now coach step 1.';
+  }
+
   async function handleCalls(calls) {
     const functionResponses = [];
     for (const fc of calls) {
-      const isNext = fc.name === 'next_step' && Number(fc.args?.step_number) === state.cur + 1;
+      const isNext = fc.name === 'next_step' && Number(fc.args?.step_number) === state.cur + 1 && state.gearOk;
       let result;
-      try { result = (isNext && await checkStep(state.cur)) || await apply(fc.name, fc.args); }
+      try {
+        if (fc.name === 'confirm_safety_gear') result = state.gearOk ? 'The safety gear was already confirmed.' : (await checkStep(-1)) || gearConfirmed();
+        else result = (isNext && await checkStep(state.cur)) || await apply(fc.name, fc.args);
+      }
       catch (e) { // an unanswered call leaves the coach silent for the rest of the run, so always answer
         console.error(`run ${runId.slice(0, 8)} ${fc.name} failed:`, e.message);
         result = `That did not go through. Carry on with step ${Math.min(state.cur + 1, state.total)} and check again in a moment.`;
@@ -210,6 +227,7 @@ export async function handleCoach(ws, runId) {
   function startGuided(why) {
     if (guided || closed) return;
     guided = true; generation++; clearInterval(nudge);
+    state.gearOk = true; // no camera check in guided mode: the run is already marked as not checked on camera
     session?.close(); session = null;
     console.log(`run ${runId.slice(0, 8)} switched to guided mode: ${why}`);
     logEvent(runId, 'note', state.cur + 1, `${GUIDED}: steps confirmed by the trainee, not the camera (${why})`).catch(() => {});
