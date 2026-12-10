@@ -235,7 +235,8 @@ export async function handleCoach(ws, runId) {
           onerror: e => console.error('Gemini Live error:', e.message || e),
           onclose: e => {
             if (gen !== generation || closed) return;
-            session = null;
+            // A turn cut off by the drop never gets its turnComplete: forget it, or the camera checks stop for good.
+            session = null; speaking = false; offTask = false; turnText = ''; quietSince = Date.now();
             if (++fails > 4) return startGuided(`lost the connection to Gemini ${e?.reason || ''}`.trim());
             send({ type: 'status', text: 'reconnecting' });
             setTimeout(connect, 600 * fails);

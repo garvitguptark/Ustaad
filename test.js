@@ -155,6 +155,24 @@ assert.equal(await deleteRun('r3'), 1);
 assert.ok(!(await db.get(`SELECT run_id FROM events WHERE run_id = 'r3'`)));
 assert.equal(await deleteRun('r3'), 0); // a second delete finds nothing
 
+// ---------- the coach keeps watching after Gemini reconnects mid-sentence ----------
+// Gemini Live is stubbed: the coach starts talking, the connection drops before the turn ends, and the server reconnects.
+// The camera checks must come back, or a coach that is not spoken to goes silent for the rest of the run.
+const { Live } = await import('@google/genai');
+const { handleCoach } = await import('./coach.js');
+process.env.GEMINI_API_KEY ||= 'test'; process.env.NUDGE_SECONDS = '1';
+const sessions = [];
+Live.prototype.connect = async ({ callbacks }) => { const s = { callbacks, sent: [], sendRealtimeInput: m => s.sent.push(m.text || ''), sendToolResponse() {}, close() {} }; sessions.push(s); return s; };
+await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started) VALUES ('c1', 'p2', 'Asha', 'hi', 'now')`);
+const on = {}, phone = { readyState: 1, send() {}, close() {}, on: (e, f) => { on[e] = f; } };
+await handleCoach(phone, 'c1'); await new Promise(r => setTimeout(r, 100));
+sessions[0].callbacks.onmessage({ serverContent: { modelTurn: { parts: [] } } }); // the coach starts a sentence...
+sessions[0].callbacks.onclose({});                                                   // ...and the connection drops
+await new Promise(r => setTimeout(r, 2500));
+assert.equal(sessions.length, 2);
+assert.ok(sessions[1].sent.some(t => t.startsWith('[camera check')), 'camera checks resume after a reconnect');
+on.close(); await new Promise(r => setTimeout(r, 100));
+
 await db.close();
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
 console.log(`ok (${db.kind})`);
