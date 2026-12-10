@@ -172,11 +172,13 @@ export async function handleCoach(ws, runId) {
   }
 
   // One step confirmation or mistake, from the model or (in guided mode) from the trainee's tap: logged and sent to the phone.
+  // Gemini says and hears nothing until it gets the answer, so the database is written in the background, never waited on.
   async function apply(name, args) {
     const r = applyToolCall(state, name, args);
-    if (r.event) await logEvent(runId, r.event.kind, r.event.step, r.event.detail);
+    const unsaved = e => console.error(`run ${runId.slice(0, 8)}: could not save ${name}:`, e.message);
+    if (r.event) logEvent(runId, r.event.kind, r.event.step, r.event.detail).catch(unsaved);
     if (r.event?.kind === 'step') {
-      await db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId);
+      db.run('UPDATE runs SET cur = ?, completed = ? WHERE id = ?', state.cur, +(state.cur === state.total), runId).catch(unsaved);
       signal(state.cur === state.total ? 'completed' : 'step_confirmed', { step: state.cur });
     } else if (r.event?.kind === 'error') {
       signal('hold', { step: r.event.step, reason: r.event.detail });
@@ -189,7 +191,12 @@ export async function handleCoach(ws, runId) {
     const functionResponses = [];
     for (const fc of calls) {
       const isNext = fc.name === 'next_step' && Number(fc.args?.step_number) === state.cur + 1;
-      const result = (isNext && await checkStep(state.cur)) || await apply(fc.name, fc.args);
+      let result;
+      try { result = (isNext && await checkStep(state.cur)) || await apply(fc.name, fc.args); }
+      catch (e) { // an unanswered call leaves the coach silent for the rest of the run, so always answer
+        console.error(`run ${runId.slice(0, 8)} ${fc.name} failed:`, e.message);
+        result = `That did not go through. Carry on with step ${Math.min(state.cur + 1, state.total)} and check again in a moment.`;
+      }
       // These answers are in English; without the reminder the model sometimes carries on speaking English.
       functionResponses.push({ id: fc.id, name: fc.name, response: { result: `${result} Speak to the trainee in ${LANGS[run.lang]} only.` } });
     }

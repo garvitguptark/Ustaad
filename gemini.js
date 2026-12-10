@@ -163,12 +163,14 @@ export async function verifyStep(step, jpegBase64) {
     'could only exist after this step was done. Answer done=false if the work is visibly before this step, if the picture shows ' +
     'something unrelated to this task, if the relevant part is hidden, too dark or blurry, or if you are not sure. ' +
     'Give the reason in one short English sentence: what you see and, if not done, what needs to be visible.';
-  const g = ai();
+  const g = ai(), until = Date.now() + 10000; // the live coach is silent until this answers, so 10 s in all, not 12 s a model
   for (const model of VERIFY_MODELS) {
+    const left = until - Date.now();
+    if (left < 1500) break;
     try {
       const res = await g.models.generateContent({
         model, contents: createUserContent([createPartFromBase64(jpegBase64, 'image/jpeg'), prompt]),
-        config: { responseMimeType: 'application/json', httpOptions: { timeout: 12000, apiVersion: 'v1beta' },
+        config: { responseMimeType: 'application/json', httpOptions: { timeout: left, apiVersion: 'v1beta' },
           responseSchema: { type: Type.OBJECT, properties: { done: { type: Type.BOOLEAN }, reason: { type: Type.STRING } }, required: ['done', 'reason'] } },
       });
       const v = JSON.parse(res.text);

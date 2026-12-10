@@ -162,7 +162,7 @@ const { Live } = await import('@google/genai');
 const { handleCoach } = await import('./coach.js');
 process.env.GEMINI_API_KEY ||= 'test'; process.env.NUDGE_SECONDS = '1';
 const sessions = [];
-Live.prototype.connect = async ({ callbacks }) => { const s = { callbacks, sent: [], sendRealtimeInput: m => s.sent.push(m.text || ''), sendToolResponse() {}, close() {} }; sessions.push(s); return s; };
+Live.prototype.connect = async ({ callbacks }) => { const s = { callbacks, sent: [], answers: [], sendRealtimeInput: m => s.sent.push(m.text || ''), sendToolResponse: r => s.answers.push(r), close() {} }; sessions.push(s); return s; };
 await db.run(`INSERT INTO runs (id, proc_id, worker, lang, started) VALUES ('c1', 'p2', 'Asha', 'hi', 'now')`);
 const on = {}, phone = { readyState: 1, send() {}, close() {}, on: (e, f) => { on[e] = f; } };
 await handleCoach(phone, 'c1'); await new Promise(r => setTimeout(r, 100));
@@ -171,6 +171,16 @@ sessions[0].callbacks.onclose({});                                              
 await new Promise(r => setTimeout(r, 2500));
 assert.equal(sessions.length, 2);
 assert.ok(sessions[1].sent.some(t => t.startsWith('[camera check')), 'camera checks resume after a reconnect');
+// Gemini Live waits for every function answer before it says or hears anything more, so an answer must never wait on
+// the database: with the database hanging, then failing, the coach still gets its answers straight away.
+const dbRun = db.run, call = (id, name, args) => sessions[1].callbacks.onmessage({ toolCall: { functionCalls: [{ id, name, args }] } });
+db.run = () => new Promise(() => {});
+call('a1', 'flag_error', { step_number: 1, kind: 'incorrect', detail: 'loose' });
+db.run = () => Promise.reject(new Error('database down'));
+call('a2', 'flag_error', { step_number: 1, kind: 'incorrect', detail: 'loose' });
+await new Promise(r => setTimeout(r, 300));
+db.run = dbRun;
+assert.deepEqual(sessions[1].answers.map(a => a.functionResponses[0].id), ['a1', 'a2']);
 on.close(); await new Promise(r => setTimeout(r, 100));
 
 await db.close();

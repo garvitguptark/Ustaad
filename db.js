@@ -15,7 +15,8 @@ if (PG) {
   // DATABASE_SSL=off for a local database. Otherwise traffic is encrypted; "verify" also checks the server certificate.
   // ponytail: "require" encrypts without checking who the server is; use "verify" with the server's CA, or the AlloyDB connector, for production.
   const mode = process.env.DATABASE_SSL || 'require';
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5,
+  // A dropped connection must fail, not hang: a hung query holds one of the five connections forever.
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 10000, query_timeout: 15000, keepAlive: true,
     ssl: mode === 'off' ? false : { rejectUnauthorized: mode === 'verify' } });
   const numbered = sql => { let i = 0; return sql.replace(/\?/g, () => `$${++i}`); };
   driver = {
